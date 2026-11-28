@@ -489,6 +489,7 @@
     .camera-card:hover .glass-btn, .glass-btn:focus-visible { opacity: 1; transform: none; }
     .glass-btn:hover { color: #fff; background: rgba(25, 31, 43, .9); }
     .glass-btn svg { width: 14px; height: 14px; }
+    .glass-btn.quality-btn { width: auto; min-width: 27px; padding: 0 5px; font-size: 8px; font-weight: 700; letter-spacing: .04em; color: #b7c6ff; }
     .rec-timer {
       position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
       z-index: 6;
@@ -790,7 +791,11 @@
       display: flex; align-items: center; gap: 8px;
       padding: 15px 24px;
       border-top: 1px solid var(--line);
-      background: rgba(8,10,15,.3);
+      background: rgba(13, 16, 23, .97);
+      backdrop-filter: blur(12px);
+      position: sticky;
+      bottom: 0;
+      z-index: 3;
     }
     .modal-foot .spacer { flex: 1; }
 
@@ -826,8 +831,7 @@
     .field-action:hover { color: #c7d0df; background: rgba(255,255,255,.055); }
     .field-action svg { width: 15px; height: 15px; }
     .field-hint { margin: 5px 0 0; color: #555f72; font-size: 9.5px; line-height: 1.45; }
-    .proto-picker, .stream-picker { display: flex; gap: 5px; }
-    .choice {
+    .proto-picker, .stream-picker { display: flex; gap: 5px; }    .choice {
       flex: 1;
       min-width: 0;
       min-height: 40px;
@@ -847,6 +851,50 @@
     .choice.is-active { color: #cdd9ff; border-color: rgba(111,146,255,.43); background: rgba(74,107,220,.12); box-shadow: 0 0 0 1px rgba(111,146,255,.06) inset; }
     .choice.is-active span { color: #788dca; }
     .stream-picker .choice { text-align: center; min-height: 36px; padding: 7px 8px; }
+    .xiaomi-panel {
+      display: flex; flex-direction: column; gap: 8px;
+      padding: 9px 10px;
+      border: 1px solid rgba(111, 146, 255, .16);
+      border-radius: 9px;
+      background: rgba(111, 146, 255, .045);
+    }
+    .xiaomi-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .xiaomi-actions .btn { height: 31px; padding: 0 9px; font-size: 10px; border-radius: 7px; }
+    .xiaomi-actions .btn svg { width: 13px; height: 13px; }
+    .xiaomi-cloud-list { display: flex; flex-direction: column; gap: 4px; max-height: 170px; overflow-y: auto; }
+    .xiaomi-item {
+      display: flex; align-items: center; gap: 8px;
+      padding: 7px 8px;
+      border: 1px solid rgba(255,255,255,.06);
+      border-radius: 7px;
+      background: rgba(7, 10, 15, .28);
+    }
+    .xiaomi-item-copy { flex: 1; min-width: 0; }
+    .xiaomi-item-copy strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #cbd4e4; font-size: 10.5px; font-weight: 550; }
+    .xiaomi-item-copy span { display: block; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #5d687b; font-size: 9px; }
+    .xiaomi-item .btn { height: 27px; padding: 0 8px; font-size: 9.5px; flex: 0 0 auto; }
+    .xiaomi-empty { padding: 7px 1px; color: #6a7488; font-size: 9.5px; line-height: 1.5; }
+    .xiaomi-empty a { color: #a8b9f4; text-decoration: underline; text-underline-offset: 2px; }
+    .lens-switch {
+      display: inline-flex; align-items: center; gap: 1px;
+      margin-left: auto; padding: 1px;
+      border: 1px solid rgba(255,255,255,.09);
+      border-radius: 5px;
+      background: rgba(255,255,255,.025);
+      flex: 0 0 auto;
+    }
+    .lens-btn {
+      min-width: 17px; height: 15px;
+      padding: 0 3px;
+      display: grid; place-items: center;
+      border-radius: 3px;
+      color: #687385;
+      font-size: 8.5px;
+      font-variant-numeric: tabular-nums;
+      transition: color .15s, background .15s;
+    }
+    .lens-btn:hover { color: #dce4ff; background: rgba(255,255,255,.07); }
+    .lens-btn.is-active { color: #e1e9ff; background: rgba(111,146,255,.24); }
     .switch-row {
       display: flex; align-items: center; gap: 11px;
       padding: 10px 11px;
@@ -1081,6 +1129,7 @@
       @media (min-width: 1200px) {
         html { zoom: 1.18; }
         .app.single-view { height: calc(100dvh / 1.18); }
+        .modal { max-height: calc(100dvh / 1.18 - 40px); }
       }
     }
   </style>
@@ -1309,6 +1358,7 @@
             <button class="choice is-active" type="button" data-protocol="dvrip">DVRIP<span>iCSee · XMeye</span></button>
             <button class="choice" type="button" data-protocol="rtsp">RTSP<span>Стандартный поток</span></button>
             <button class="choice" type="button" data-protocol="custom">Свой URL<span>Любой источник</span></button>
+            <button class="choice" type="button" data-protocol="xiaomi">Xiaomi<span>xiaomi://</span></button>
           </div>
           <input type="hidden" id="camProtocol" value="dvrip">
         </div>
@@ -1341,13 +1391,29 @@
             <p class="field-hint">Можно использовать <code>{stream}</code>, <code>{user}</code>, <code>{password}</code> и <code>{channel}</code>.</p>
           </div>
           <div class="field span-2 hidden" id="fieldUrl">
-            <label class="input-label" for="camUrl">Полный URL источника</label>
+            <label class="input-label" id="camUrlLabel" for="camUrl">Полный URL источника</label>
             <input class="input" id="camUrl" type="text" placeholder="rtsp://... или dvrip://..." autocomplete="off" spellcheck="false">
-            <p class="field-hint">Поддерживаются плейсхолдеры <code>{user}</code>, <code>{password}</code>, <code>{stream}</code>, <code>{channel}</code>.</p>
+            <p class="field-hint" id="camUrlHint">Поддерживаются плейсхолдеры <code>{user}</code>, <code>{password}</code>, <code>{stream}</code>, <code>{channel}</code>.</p>
           </div>
           <div class="field" id="fieldChannel">
             <label class="input-label" for="camChannel">Канал</label>
             <input class="input" id="camChannel" type="number" min="0" max="255" step="1" value="0" inputmode="numeric">
+          </div>
+          <div class="field hidden" id="fieldXiaomiChannel">
+            <label class="input-label" for="camXiaomiChannel">Объектив / канал</label>
+            <select class="input" id="camXiaomiChannel">
+              <option value="1">Канал 1 (основной)</option>
+              <option value="2">Канал 2</option>
+              <option value="3">Канал 3</option>
+            </select>
+          </div>
+          <div class="field hidden" id="fieldXiaomiSubtype">
+            <label class="input-label" for="camXiaomiSubtype">Качество основного</label>
+            <select class="input" id="camXiaomiSubtype">
+              <option value="hd">hd</option>
+              <option value="2">2</option>
+              <option value="3">3</option>
+            </select>
           </div>
           <div class="field">
             <span class="input-label">Поток</span>
@@ -1359,6 +1425,20 @@
           </div>
         </div>
 
+        <div class="xiaomi-panel hidden" id="xiaomiPanel">
+          <div class="xiaomi-actions">
+            <button class="btn btn-ghost" type="button" data-action="load-xiaomi">
+              <svg class="icon"><use href="#i-refresh"/></svg> Подключить Xiaomi / получить камеры
+            </button>
+            <a class="btn btn-ghost" id="xiaomiPanelLink" href="http://127.0.0.1:1984/add.html" target="_blank" rel="noopener">
+              <svg class="icon"><use href="#i-external"/></svg> Открыть панель go2rtc (Add → Xiaomi)
+            </a>
+          </div>
+          <div class="xiaomi-cloud-list" id="xiaomiCloudList">
+            <div class="xiaomi-empty">Нажмите «Подключить Xiaomi», чтобы получить уже авторизованные камеры.</div>
+          </div>
+        </div>
+
         <label class="switch-row" for="camFavorite">
           <span class="switch-text">
             <span class="switch-title">Добавить в избранное</span>
@@ -1367,9 +1447,17 @@
           <span class="switch"><input type="checkbox" id="camFavorite"><span class="switch-track"></span></span>
         </label>
 
+        <label class="switch-row hidden" id="fieldXiaomiDual" for="camXiaomiDual">
+          <span class="switch-text">
+            <span class="switch-title">Добавить оба объектива (Канал 1 и Канал 2)</span>
+            <span class="switch-hint">Создаст две карточки по одной ссылке</span>
+          </span>
+          <span class="switch"><input type="checkbox" id="camXiaomiDual"><span class="switch-track"></span></span>
+        </label>
+
         <div class="form-note">
           <svg class="icon"><use href="#i-lock"/></svg>
-          <span>Логин и пароль сохраняются в IndexedDB браузера и передаются только локальному мосту <code>127.0.0.1</code>.</span>
+          <span id="formSecurityNote">Логин и пароль сохраняются в IndexedDB браузера и передаются только локальному мосту <code>127.0.0.1</code>.</span>
         </div>
       </div>
       <div class="modal-foot">
@@ -1513,7 +1601,9 @@
       volume: 0.8,
       muted: true
     };
-    const PROTOCOLS = ['dvrip', 'rtsp', 'custom'];
+    const PROTOCOLS = ['dvrip', 'rtsp', 'custom', 'xiaomi'];
+    const XIAOMI_SUBTYPES = ['hd', '2', '3'];
+    const XIAOMI_REGIONS = ['cn', 'ru', 'de', 'us', 'i2'];
     const MSE_CODECS = [
       'avc1.640029',
       'avc1.64002A',
@@ -1595,6 +1685,7 @@
     let confirmResolver = null;
     let formProtocol = 'dvrip';
     let formStream = 'main';
+    let xiaomiCloudSources = [];
 
     const els = {};
 
@@ -1638,9 +1729,23 @@
       els.camFavorite = $('#camFavorite');
       els.fieldHost = $('#fieldHost');
       els.fieldPort = $('#fieldPort');
+      els.fieldUser = $('#fieldUser');
+      els.fieldPass = $('#fieldPass');
       els.fieldPath = $('#fieldPath');
       els.fieldUrl = $('#fieldUrl');
       els.fieldChannel = $('#fieldChannel');
+      els.fieldXiaomiChannel = $('#fieldXiaomiChannel');
+      els.fieldXiaomiSubtype = $('#fieldXiaomiSubtype');
+      els.fieldXiaomiDual = $('#fieldXiaomiDual');
+      els.camXiaomiChannel = $('#camXiaomiChannel');
+      els.camXiaomiSubtype = $('#camXiaomiSubtype');
+      els.camXiaomiDual = $('#camXiaomiDual');
+      els.xiaomiPanel = $('#xiaomiPanel');
+      els.xiaomiCloudList = $('#xiaomiCloudList');
+      els.xiaomiPanelLink = $('#xiaomiPanelLink');
+      els.camUrlLabel = $('#camUrlLabel');
+      els.camUrlHint = $('#camUrlHint');
+      els.formSecurityNote = $('#formSecurityNote');
       els.protocolPicker = $('#protocolPicker');
       els.streamPicker = $('#streamPicker');
       els.deleteCameraBtn = $('#deleteCameraBtn');
@@ -1790,8 +1895,11 @@
       const parsedPort = Number.parseInt(raw.port, 10);
       const port = Number.isFinite(parsedPort) ? clamp(parsedPort, 1, 65535) : defaultPort;
       const channelNumber = Number.parseInt(raw.channel, 10);
-      const channel = Number.isFinite(channelNumber) ? clamp(channelNumber, 0, 255) : 0;
+      const channel = protocol === 'xiaomi'
+        ? clamp(Number.isFinite(channelNumber) ? channelNumber : 1, 1, 3)
+        : (Number.isFinite(channelNumber) ? clamp(channelNumber, 0, 255) : 0);
       const stream = raw.stream === 'sub' ? 'sub' : 'main';
+      const xiaomiSubtype = XIAOMI_SUBTYPES.includes(String(raw.xiaomiSubtype)) ? String(raw.xiaomiSubtype) : 'hd';
       const favorite = Boolean(raw.favorite);
       const createdAt = Number.isFinite(Number(raw.createdAt)) ? Number(raw.createdAt) : Date.now() + fallbackIndex;
       return {
@@ -1805,6 +1913,7 @@
         path: String(raw.path || '').slice(0, 2048),
         url: String(raw.url || raw.fullUrl || '').slice(0, 2048),
         channel,
+        xiaomiSubtype,
         stream,
         favorite,
         createdAt
@@ -2124,7 +2233,57 @@
       return { name, subtype, source };
     }
 
+    function isXiaomiUrl(value) {
+      try {
+        return new URL(String(value || '').trim()).protocol === 'xiaomi:';
+      } catch {
+        return false;
+      }
+    }
+
+    function xiaomiQuality(camera, subtype) {
+      if (subtype === 1) return 'sd';
+      const quality = String(camera.xiaomiSubtype || 'hd');
+      return XIAOMI_SUBTYPES.includes(quality) ? quality : 'hd';
+    }
+
+    function applyXiaomiParams(rawUrl, channel, subtype) {
+      const raw = String(rawUrl || '').trim();
+      try {
+        const url = new URL(raw);
+        if (url.protocol !== 'xiaomi:') return raw;
+        const existingChannel = url.searchParams.get('channel');
+        url.searchParams.delete('channel');
+        url.searchParams.delete('subtype');
+        if (subtype) url.searchParams.set('subtype', subtype);
+        const channelValue = channel === null || channel === undefined ? existingChannel : channel;
+        if (channelValue !== null && channelValue !== '') {
+          url.searchParams.set('channel', String(channelValue));
+        }
+        return url.toString();
+      } catch {
+        return raw;
+      }
+    }
+
+    function xiaomiAccountInfo(rawUrl) {
+      try {
+        const url = new URL(String(rawUrl || '').trim());
+        if (url.protocol !== 'xiaomi:') return null;
+        return { user: url.username, region: url.password };
+      } catch {
+        return null;
+      }
+    }
+
     function buildSourceUrl(camera, subtype) {
+      if (camera.protocol === 'xiaomi') {
+        const raw = String(camera.url || '').trim();
+        if (!isXiaomiUrl(raw)) return '';
+        const channel = clamp(Number(camera.channel) || 1, 1, 3);
+        return applyXiaomiParams(raw, channel, xiaomiQuality(camera, subtype));
+      }
+
       const userRaw = String(camera.username || '');
       const passRaw = String(camera.password || '');
       const userEncoded = encodeURIComponent(userRaw);
@@ -2144,7 +2303,8 @@
       const auth = userRaw ? `${userEncoded}:${passEncoded}@` : '';
 
       if (camera.protocol === 'custom') {
-        return substitute(camera.url).trim();
+        const raw = substitute(camera.url).trim();
+        return isXiaomiUrl(raw) ? applyXiaomiParams(raw, null, xiaomiQuality(camera, subtype)) : raw;
       }
 
       if (!host) return '';
@@ -2186,7 +2346,7 @@
     }
 
     function protocolLabel(protocol) {
-      return protocol === 'dvrip' ? 'DVRIP' : protocol === 'rtsp' ? 'RTSP' : 'URL';
+      return protocol === 'dvrip' ? 'DVRIP' : protocol === 'rtsp' ? 'RTSP' : protocol === 'xiaomi' ? 'Xiaomi' : 'URL';
     }
 
     function renderTabs() {
@@ -2279,6 +2439,14 @@
       const initialKind = state.bridge.checking ? 'connecting' : state.bridge.online ? 'connecting' : 'offline';
       const placeholder = state.bridge.online ? 'Подключение к камере' : state.bridge.checking ? 'Проверка моста' : 'Локальный мост выключен';
       const favoritesClass = camera.favorite ? ' is-favorite' : '';
+      const lensChannels = camera.protocol === 'xiaomi' ? (camera.channel === 3 ? [1, 2, 3] : [1, 2]) : [];
+      const lensSwitch = lensChannels.length
+        ? `<span class="lens-switch" role="group" aria-label="Объектив Xiaomi">${lensChannels.map(channel => `<button class="lens-btn${Number(camera.channel) === channel ? ' is-active' : ''}" type="button" data-action="tile-channel" data-channel="${channel}" title="Объектив ${channel}">${channel}</button>`).join('')}</span>`
+        : '';
+      const qualityLabel = camera.stream === 'sub' ? 'SD' : 'HD';
+      const qualityButton = camera.protocol === 'xiaomi'
+        ? `<button class="glass-btn quality-btn" type="button" data-action="tile-stream" title="${camera.stream === 'sub' ? 'Переключить на основной поток' : 'Переключить на дополнительный поток'}">${qualityLabel}</button>`
+        : '';
       return `<article class="camera-card" data-camera-id="${escapeHTML(camera.id)}" data-status="${initialKind}" style="animation-delay:${Math.min(index, 8) * 35}ms">
         <div class="video-shell">
           <img class="poster" alt="" draggable="false">
@@ -2293,6 +2461,7 @@
               <span class="chip chip-mode js-mode-chip hidden">WebRTC</span>
             </div>
             <div class="tile-top-actions">
+              ${qualityButton}
               <button class="glass-btn" type="button" data-action="tile-expand" title="Развернуть камеру" aria-label="Развернуть камеру">${icon('expand')}</button>
             </div>
           </div>
@@ -2322,7 +2491,8 @@
               <span class="card-status-dot"></span>
               <span class="status-text js-status">${escapeHTML(initialStatus)}</span>
               <span class="meta-sep"></span>
-              <span>${protocolLabel(camera.protocol)} · ${camera.stream === 'sub' ? 'Доп.' : 'Осн.'}</span>
+              <span class="js-source-label">${protocolLabel(camera.protocol)} · ${camera.stream === 'sub' ? 'Доп.' : 'Осн.'}</span>
+              ${lensSwitch}
             </div>
           </div>
           <div class="card-actions">
@@ -3397,25 +3567,47 @@
       $$('#protocolPicker .choice').forEach(button => button.classList.toggle('is-active', button.dataset.protocol === protocol));
       const isCustom = protocol === 'custom';
       const isRtsp = protocol === 'rtsp';
-      els.fieldHost.classList.toggle('hidden', isCustom);
-      els.fieldPort.classList.toggle('hidden', isCustom);
+      const isXiaomi = protocol === 'xiaomi';
+      const needsHost = !isCustom && !isXiaomi;
+      els.fieldHost.classList.toggle('hidden', !needsHost);
+      els.fieldPort.classList.toggle('hidden', !needsHost);
+      els.fieldUser.classList.toggle('hidden', isXiaomi);
+      els.fieldPass.classList.toggle('hidden', isXiaomi);
       els.fieldPath.classList.toggle('hidden', !isRtsp);
-      els.fieldUrl.classList.toggle('hidden', !isCustom);
-      els.fieldChannel.classList.toggle('hidden', isCustom || isRtsp);
-      els.camHost.required = !isCustom;
-      els.camPort.required = !isCustom;
-      els.camHost.disabled = isCustom;
-      els.camPort.disabled = isCustom;
-      if (updatePort && !isCustom) {
+      els.fieldUrl.classList.toggle('hidden', !isCustom && !isXiaomi);
+      els.fieldChannel.classList.toggle('hidden', isCustom || isRtsp || isXiaomi);
+      els.fieldXiaomiChannel.classList.toggle('hidden', !isXiaomi);
+      els.fieldXiaomiSubtype.classList.toggle('hidden', !isXiaomi);
+      els.xiaomiPanel.classList.toggle('hidden', !isXiaomi);
+      els.fieldXiaomiDual.classList.toggle('hidden', !isXiaomi || Boolean(els.camId.value));
+      els.camHost.required = needsHost;
+      els.camPort.required = needsHost;
+      els.camUrl.required = isCustom || isXiaomi;
+      els.camHost.disabled = !needsHost;
+      els.camPort.disabled = !needsHost;
+      if (updatePort && !isCustom && !isXiaomi) {
         const expected = isRtsp ? 554 : 34567;
         if (!els.camPort.value || ['554', '34567'].includes(els.camPort.value)) {
           els.camPort.value = String(expected);
         }
       }
+      if (updatePort && isXiaomi) {
+        els.camXiaomiChannel.value = '1';
+        els.camXiaomiSubtype.value = 'hd';
+        els.camXiaomiDual.checked = false;
+      }
       els.camPort.placeholder = isRtsp ? '554' : '34567';
       els.camHost.placeholder = 'IP-адрес камеры';
       els.camPath.placeholder = isRtsp ? '/stream1  ·  /h264Preview_01_main' : '/';
-      els.camUrl.placeholder = isCustom ? 'rtsp://...' : '';
+      els.camUrlLabel.textContent = isXiaomi ? 'Ссылка Xiaomi' : 'Полный URL источника';
+      els.camUrl.placeholder = isXiaomi ? 'xiaomi://ACCOUNT_ID:cn@IP?did=...&model=...' : isCustom ? 'rtsp://...' : '';
+      els.camUrlHint.innerHTML = isXiaomi
+        ? 'Вставьте готовую ссылку. При сохранении канал и качество подставятся через параметры URL.'
+        : 'Поддерживаются плейсхолдеры <code>{user}</code>, <code>{password}</code>, <code>{stream}</code>, <code>{channel}</code>.';
+      els.formSecurityNote.innerHTML = isXiaomi
+        ? 'Ссылка Xiaomi хранится только в IndexedDB браузера. Авторизация аккаунта Xiaomi остаётся в локальном go2rtc.'
+        : 'Логин и пароль сохраняются в IndexedDB браузера и передаются только локальному мосту <code>127.0.0.1</code>.';
+      els.xiaomiPanelLink.href = bridgeBase() + '/add.html';
     }
 
     function setStream(stream) {
@@ -3434,6 +3626,8 @@
       closeAllLayers();
       els.cameraForm.reset();
       resetPasswordVisibility();
+      xiaomiCloudSources = [];
+      els.xiaomiCloudList.innerHTML = '<div class="xiaomi-empty">Нажмите «Подключить Xiaomi», чтобы получить уже авторизованные камеры.</div>';
       if (camera) {
         els.cameraModalTitle.textContent = 'Изменить камеру';
         els.camId.value = camera.id;
@@ -3446,6 +3640,9 @@
         els.camPath.value = camera.path || '';
         els.camUrl.value = camera.url || '';
         els.camChannel.value = String(camera.channel ?? 0);
+        els.camXiaomiChannel.value = String(clamp(Number(camera.channel) || 1, 1, 3));
+        els.camXiaomiSubtype.value = XIAOMI_SUBTYPES.includes(camera.xiaomiSubtype) ? camera.xiaomiSubtype : 'hd';
+        els.camXiaomiDual.checked = false;
         setStream(camera.stream);
         els.camFavorite.checked = Boolean(camera.favorite);
         els.deleteCameraBtn.classList.remove('hidden');
@@ -3454,10 +3651,14 @@
         els.camId.value = '';
         setProtocol('dvrip', true);
         els.camPort.value = '34567';
+        els.camXiaomiChannel.value = '1';
+        els.camXiaomiSubtype.value = 'hd';
+        els.camXiaomiDual.checked = false;
         setStream('main');
         els.camFavorite.checked = false;
         els.deleteCameraBtn.classList.add('hidden');
       }
+      els.xiaomiPanelLink.href = bridgeBase() + '/add.html';
       openLayer(els.cameraModal);
     }
 
@@ -3469,7 +3670,7 @@
         els.camName.focus();
         return null;
       }
-      if (protocol !== 'custom') {
+      if (protocol !== 'custom' && protocol !== 'xiaomi') {
         const host = cleanHost(els.camHost.value);
         if (!host) {
           showToast('Введите IP-адрес или хост камеры', 'error');
@@ -3491,8 +3692,19 @@
           return null;
         }
       }
+      if (protocol === 'xiaomi') {
+        const url = els.camUrl.value.trim();
+        if (!isXiaomiUrl(url)) {
+          showToast('Вставьте ссылку формата xiaomi://...', 'error');
+          els.camUrl.focus();
+          return null;
+        }
+      }
       const existing = state.cameras.find(camera => camera.id === els.camId.value);
-      const channel = Number.parseInt(els.camChannel.value, 10);
+      const channel = protocol === 'xiaomi'
+        ? clamp(Number.parseInt(els.camXiaomiChannel.value, 10) || 1, 1, 3)
+        : (Number.isFinite(Number.parseInt(els.camChannel.value, 10)) ? clamp(Number.parseInt(els.camChannel.value, 10), 0, 255) : 0);
+      const xiaomiSubtype = XIAOMI_SUBTYPES.includes(els.camXiaomiSubtype.value) ? els.camXiaomiSubtype.value : 'hd';
       return {
         id: existing ? existing.id : newId(),
         name,
@@ -3503,7 +3715,8 @@
         password: els.camPass.value.slice(0, 320),
         path: els.camPath.value.trim().slice(0, 2048),
         url: els.camUrl.value.trim().slice(0, 2048),
-        channel: Number.isFinite(channel) ? clamp(channel, 0, 255) : 0,
+        channel,
+        xiaomiSubtype,
         stream: formStream,
         favorite: els.camFavorite.checked,
         createdAt: existing ? existing.createdAt : Date.now()
@@ -3515,8 +3728,17 @@
       const camera = cameraFromForm();
       if (!camera) return;
       const existing = state.cameras.some(item => item.id === camera.id);
+      const dual = !existing && camera.protocol === 'xiaomi' && els.camXiaomiDual.checked;
+      let camerasToSave = [camera];
+      if (dual) {
+        const baseName = camera.name.replace(/\s*—\s*Объектив\s*[123]\s*$/i, '').trim() || camera.name;
+        camerasToSave = [
+          { ...camera, name: `${baseName} — Объектив 1`.slice(0, 80), channel: 1 },
+          { ...camera, id: newId(), name: `${baseName} — Объектив 2`.slice(0, 80), channel: 2, createdAt: (camera.createdAt || Date.now()) + 1 }
+        ];
+      }
       try {
-        await dbPutCamera(camera);
+        for (const item of camerasToSave) await dbPutCamera(item);
       } catch {
         showToast('Не удалось сохранить камеру в IndexedDB', 'error');
         return;
@@ -3525,16 +3747,212 @@
         const index = state.cameras.findIndex(item => item.id === camera.id);
         state.cameras[index] = camera;
       } else {
-        state.cameras.push(camera);
+        state.cameras.push(...camerasToSave);
       }
       state.cameras.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
       closeLayer(els.cameraModal);
       const filtered = filteredCameras();
-      const index = filtered.findIndex(item => item.id === camera.id);
+      const index = filtered.findIndex(item => item.id === camerasToSave[0].id);
       if (index >= 0) state.page = Math.floor(index / state.settings.grid);
       renderAll();
-      showToast(existing ? 'Камера обновлена' : 'Камера добавлена');
+      showToast(dual ? 'Добавлены оба объектива' : existing ? 'Камера обновлена' : 'Камера добавлена');
     }
+
+    async function loadXiaomiSources() {
+      if (!state.bridge.online) {
+        showToast('Сначала запустите локальный мост', 'error');
+        return;
+      }
+      const button = $('[data-action="load-xiaomi"]');
+      if (button) button.disabled = true;
+      els.xiaomiCloudList.innerHTML = '<div class="xiaomi-empty">Загружаем авторизованные аккаунты Xiaomi…</div>';
+      try {
+        const response = await fetchWithTimeout(apiUrl('/api/xiaomi'), {}, 7000);
+        if (!response.ok) throw new Error('xiaomi users');
+        const users = await response.json();
+        if (!Array.isArray(users) || users.length === 0) {
+          els.xiaomiCloudList.innerHTML = '<div class="xiaomi-empty">Нет авторизованных аккаунтов Xiaomi. Откройте панель go2rtc и войдите в аккаунт в разделе Add → Xiaomi.</div>';
+          return;
+        }
+        const sources = [];
+        for (const user of users) {
+          if (typeof user !== 'string' || !user) continue;
+          const preferred = state.cameras
+            .filter(camera => camera.protocol === 'xiaomi')
+            .map(camera => xiaomiAccountInfo(camera.url))
+            .filter(info => info && info.user === user && info.region)
+            .map(info => info.region);
+          const regions = [...new Set([...preferred, ...XIAOMI_REGIONS])];
+          for (const region of regions) {
+            try {
+              const res = await fetchWithTimeout(apiUrl(`/api/xiaomi?id=${encodeURIComponent(user)}&region=${encodeURIComponent(region)}`), {}, 6000);
+              if (res.status === 404) break;
+              if (!res.ok) continue;
+              const payload = await res.json();
+              const list = Array.isArray(payload) ? payload : payload && Array.isArray(payload.sources) ? payload.sources : [];
+              for (const source of list) {
+                if (source && typeof source.url === 'string' && isXiaomiUrl(source.url)) {
+                  sources.push({ name: String(source.name || 'Xiaomi'), info: String(source.info || ''), url: source.url });
+                }
+              }
+              break;
+            } catch {}
+          }
+        }
+        xiaomiCloudSources = sources;
+        renderXiaomiCloudSources();
+        if (!sources.length) {
+          els.xiaomiCloudList.innerHTML = '<div class="xiaomi-empty">Камеры не найдены. Проверьте авторизацию Xiaomi в панели go2rtc (Add → Xiaomi) и повторите.</div>';
+        }
+      } catch {
+        xiaomiCloudSources = [];
+        els.xiaomiCloudList.innerHTML = '<div class="xiaomi-empty">Не удалось получить список. Откройте панель go2rtc (Add → Xiaomi) и проверьте авторизацию аккаунта.</div>';
+      } finally {
+        if (button) button.disabled = false;
+      }
+    }
+
+    function renderXiaomiCloudSources() {
+      if (!els.xiaomiCloudList) return;
+      if (!xiaomiCloudSources.length) {
+        els.xiaomiCloudList.innerHTML = '<div class="xiaomi-empty">Камеры не найдены.</div>';
+        return;
+      }
+      els.xiaomiCloudList.innerHTML = xiaomiCloudSources.map((source, index) => `
+        <div class="xiaomi-item">
+          <div class="xiaomi-item-copy">
+            <strong title="${escapeHTML(source.name)}">${escapeHTML(source.name)}</strong>
+            ${source.info ? `<span title="${escapeHTML(source.info)}">${escapeHTML(source.info)}</span>` : ''}
+          </div>
+          <button class="btn btn-ghost" type="button" data-action="xiaomi-cloud-add" data-xiaomi-index="${index}">Добавить</button>
+        </div>`).join('');
+    }
+
+    function buildXiaomiCards(source, name, channel, options = {}) {
+      const subtype = XIAOMI_SUBTYPES.includes(els.camXiaomiSubtype.value) ? els.camXiaomiSubtype.value : 'hd';
+      const now = Date.now();
+      const base = {
+        id: newId(),
+        name: name.slice(0, 80),
+        protocol: 'xiaomi',
+        host: '',
+        port: 34567,
+        username: '',
+        password: '',
+        path: '',
+        url: source,
+        channel,
+        xiaomiSubtype: subtype,
+        stream: options.stream || 'main',
+        favorite: Boolean(options.favorite),
+        createdAt: now
+      };
+      if (!options.dual) return [base];
+      const baseName = name.replace(/\s*—\s*Объектив\s*[123]\s*$/i, '').trim() || 'Xiaomi';
+      return [
+        { ...base, name: `${baseName} — Объектив 1`.slice(0, 80), channel: 1 },
+        { ...base, id: newId(), name: `${baseName} — Объектив 2`.slice(0, 80), channel: 2, createdAt: now + 1 }
+      ];
+    }
+
+    async function addXiaomiCloudSource(index) {
+      const source = xiaomiCloudSources[index];
+      if (!source) return;
+      const dual = els.camXiaomiDual.checked;
+      const channel = clamp(Number.parseInt(els.camXiaomiChannel.value, 10) || 1, 1, 3);
+      const cameras = buildXiaomiCards(source.url, source.name || 'Xiaomi', channel, {
+        dual,
+        stream: formStream,
+        favorite: els.camFavorite.checked
+      });
+      const fresh = cameras.filter(camera => !state.cameras.some(existing =>
+        existing.protocol === 'xiaomi' && existing.url === camera.url && Number(existing.channel) === Number(camera.channel)
+      ));
+      if (!fresh.length) {
+        showToast('Эта камера уже добавлена', 'info');
+        return;
+      }
+      try {
+        for (const camera of fresh) await dbPutCamera(camera);
+      } catch {
+        showToast('Не удалось сохранить камеру в IndexedDB', 'error');
+        return;
+      }
+      state.cameras.push(...fresh);
+      state.cameras.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+      closeLayer(els.cameraModal);
+      const filtered = filteredCameras();
+      const firstIndex = filtered.findIndex(camera => camera.id === fresh[0].id);
+      if (firstIndex >= 0) state.page = Math.floor(firstIndex / state.settings.grid);
+      renderAll();
+      showToast(fresh.length > 1 ? 'Добавлены оба объектива' : 'Xiaomi-камера добавлена');
+    }
+
+    async function switchXiaomiChannel(camera, channel) {
+      if (!camera || camera.protocol !== 'xiaomi' || camera.channel === channel) return;
+      const player = state.players.get(camera.id);
+      const previous = camera.channel;
+      camera.channel = channel;
+      try {
+        await dbPutCamera(camera);
+      } catch {
+        camera.channel = previous;
+        showToast('Не удалось переключить объектив', 'error');
+        return;
+      }
+      const card = els.cameraGrid.querySelector(`[data-camera-id="${cssEscape(camera.id)}"]`);
+      if (card) {
+        $$('.lens-btn', card).forEach(button => {
+          button.classList.toggle('is-active', Number(button.dataset.channel) === channel);
+        });
+      }
+      if (player) {
+        if (player.rec) player.stopRecording(false);
+        player.retry();
+      }
+    }
+
+    async function switchXiaomiStream(camera) {
+      if (!camera || camera.protocol !== 'xiaomi') return;
+      const player = state.players.get(camera.id);
+      const previous = camera.stream;
+      camera.stream = camera.stream === 'sub' ? 'main' : 'sub';
+      try {
+        await dbPutCamera(camera);
+      } catch {
+        camera.stream = previous;
+        showToast('Не удалось переключить поток', 'error');
+        return;
+      }
+      const card = els.cameraGrid.querySelector(`[data-camera-id="${cssEscape(camera.id)}"]`);
+      if (card) {
+        const quality = $('.quality-btn', card);
+        if (quality) {
+          quality.textContent = camera.stream === 'sub' ? 'SD' : 'HD';
+          quality.title = camera.stream === 'sub' ? 'Переключить на основной поток' : 'Переключить на дополнительный поток';
+        }
+        const sourceLabel = $('.js-source-label', card);
+        if (sourceLabel) sourceLabel.textContent = `Xiaomi · ${camera.stream === 'sub' ? 'Доп.' : 'Осн.'}`;
+      }
+      if (player) {
+        if (player.rec) player.stopRecording(false);
+        player.retry();
+      }
+    }
+
+    function syncXiaomiUrlControls() {
+      if (formProtocol !== 'xiaomi') return;
+      const raw = els.camUrl.value.trim();
+      if (!isXiaomiUrl(raw)) return;
+      try {
+        const url = new URL(raw);
+        const channel = Number.parseInt(url.searchParams.get('channel'), 10);
+        if ([1, 2, 3].includes(channel)) els.camXiaomiChannel.value = String(channel);
+        const subtype = url.searchParams.get('subtype');
+        if (XIAOMI_SUBTYPES.includes(subtype)) els.camXiaomiSubtype.value = subtype;
+      } catch {}
+    }
+
 
     async function removeCamera(camera) {
       const confirmed = await askConfirm({
@@ -3787,6 +4205,8 @@
         const button = event.target.closest('[data-stream]');
         if (button) setStream(button.dataset.stream);
       });
+      els.camUrl.addEventListener('paste', () => setTimeout(syncXiaomiUrlControls, 0));
+      els.camUrl.addEventListener('change', syncXiaomiUrlControls);
       els.cameraForm.addEventListener('submit', saveCameraFromForm);
       els.settingsForm.addEventListener('submit', saveSettingsFromForm);
       els.deleteCameraBtn.addEventListener('click', () => {
@@ -3820,7 +4240,7 @@
       els.downloadBridgeLink.href = RELEASES_URL;
     }
 
-    function handleAction(target) {
+    async function handleAction(target) {
       const action = target.dataset.action;
       const card = target.closest('.camera-card');
       const player = card ? state.players.get(card.dataset.cameraId) : null;
@@ -3882,6 +4302,23 @@
           if (camera) focusCamera(camera);
           break;
         }
+        case 'tile-channel': {
+          const camera = card && state.cameras.find(item => item.id === card.dataset.cameraId);
+          const channel = Number(target.dataset.channel);
+          if (camera && [1, 2, 3].includes(channel)) await switchXiaomiChannel(camera, channel);
+          break;
+        }
+        case 'tile-stream': {
+          const camera = card && state.cameras.find(item => item.id === card.dataset.cameraId);
+          if (camera) await switchXiaomiStream(camera);
+          break;
+        }
+        case 'load-xiaomi':
+          await loadXiaomiSources();
+          break;
+        case 'xiaomi-cloud-add':
+          await addXiaomiCloudSource(Number(target.dataset.xiaomiIndex));
+          break;
         case 'tile-mute':
           if (player) player.toggleAudio();
           break;
