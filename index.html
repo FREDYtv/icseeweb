@@ -969,6 +969,17 @@
     .app:fullscreen .btn-label { display: none; }
     .app:fullscreen .header-actions .btn-primary { width: 38px; padding: 0; }
 
+    @media (min-width: 900px) {
+      .app.single-view { height: 100dvh; min-height: 0; overflow: hidden; }
+      .app.single-view .content { flex: 1; min-height: 0; padding-bottom: 16px; }
+      .app.single-view .stage { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+      .app.single-view .camera-grid { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+      .app.single-view .camera-card { height: 100%; min-height: 0; }
+      .app.single-view .camera-card .video-shell { flex: 1 1 auto; min-height: 0; aspect-ratio: auto; }
+      .app.single-view .camera-card video,
+      .app.single-view .camera-card .poster { object-fit: contain; }
+    }
+
     @keyframes spin { to { transform: rotate(360deg); } }
     @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .34; } }
     @keyframes cardIn { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: none; } }
@@ -1069,6 +1080,7 @@
     @supports (zoom: 1) {
       @media (min-width: 1200px) {
         html { zoom: 1.18; }
+        .app.single-view { height: calc(100dvh / 1.18); }
       }
     }
   </style>
@@ -2208,6 +2220,7 @@
       state.page = clamp(state.page, 0, pages - 1);
       const start = state.page * cells;
       const pageCameras = all.slice(start, start + cells);
+      els.app.classList.toggle('single-view', cells === 1 && pageCameras.length === 1);
 
       els.emptyState.classList.toggle('hidden', state.cameras.length !== 0);
       const favoritesEmpty = state.cameras.length > 0 && all.length === 0;
@@ -3198,21 +3211,41 @@
           showToast('Запись начнётся после появления видео', 'error');
           return;
         }
-        if (typeof MediaRecorder !== 'function' || typeof this.video.captureStream !== 'function') {
+        if (typeof MediaRecorder !== 'function') {
           showToast('Запись не поддерживается этим браузером', 'error');
           return;
         }
-        let stream;
-        try {
-          stream = this.video.captureStream();
-        } catch {
-          showToast('Не удалось захватить видеопоток', 'error');
-          return;
+
+        // Draw the decoded frame into a canvas so that stopping the recording
+        // never stops the playback pipeline of the WebRTC source.
+        const canvas = document.createElement('canvas');
+        canvas.width = this.video.videoWidth;
+        canvas.height = this.video.videoHeight;
+        const context = canvas.getContext('2d');
+        let stream = null;
+        let canvasCapture = false;
+        if (context) {
+          try {
+            context.drawImage(this.video, 0, 0, canvas.width, canvas.height);
+            if (typeof canvas.captureStream === 'function') {
+              stream = canvas.captureStream(30);
+              canvasCapture = true;
+            }
+          } catch {}
+        }
+        if (!stream) {
+          try {
+            stream = this.video.captureStream();
+          } catch {
+            showToast('Не удалось захватить видеопоток', 'error');
+            return;
+          }
         }
         if (!stream || !stream.getVideoTracks().length) {
           showToast('В потоке нет видеодорожки для записи', 'error');
           return;
         }
+
         const candidates = [
           'video/webm;codecs=vp9,opus',
           'video/webm;codecs=vp8,opus',
@@ -3227,21 +3260,49 @@
         try {
           recorder = new MediaRecorder(stream, mimeType ? { mimeType, videoBitsPerSecond: 4500000 } : undefined);
         } catch {
+          stream.getTracks().forEach(track => { try { track.stop(); } catch {} });
           showToast('MediaRecorder не смог запуститься', 'error');
           return;
         }
         const extension = mimeType.includes('mp4') ? 'mp4' : 'webm';
         const chunks = [];
         const startedAt = Date.now();
-        this.rec = { recorder, chunks, startedAt, extension, timer: 0, stream };
+        const recording = {
+          recorder,
+          chunks,
+          startedAt,
+          extension,
+          timer: 0,
+          drawTimer: 0,
+          stream,
+          canvas,
+          context,
+          canvasCapture
+        };
+        this.rec = recording;
+
+        const drawFrame = () => {
+          if (this.destroyed || this.rec !== recording) return;
+          try {
+            if (this.video.readyState >= 2 && context) {
+              context.drawImage(this.video, 0, 0, canvas.width, canvas.height);
+            }
+          } catch {}
+          recording.drawTimer = setTimeout(drawFrame, 34);
+        };
+        if (context) drawFrame();
+
         recorder.ondataavailable = event => {
           if (event.data && event.data.size) chunks.push(event.data);
         };
         recorder.onerror = () => {
+          clearTimeout(recording.drawTimer);
+          if (canvasCapture) stream.getTracks().forEach(track => { try { track.stop(); } catch {} });
           showToast('Ошибка записи видео', 'error');
           this.resetRecordingUI();
         };
         recorder.onstop = () => {
+          clearTimeout(recording.drawTimer);
           const duration = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
           const blob = new Blob(chunks, { type: mimeType || 'video/webm' });
           const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
@@ -3251,12 +3312,17 @@
           } else {
             showToast('Запись пустая — видео не было захвачено', 'error');
           }
-          stream.getTracks().forEach(track => { try { track.stop(); } catch {} });
+          if (canvasCapture) {
+            stream.getTracks().forEach(track => { try { track.stop(); } catch {} });
+          }
           this.resetRecordingUI();
         };
         try {
           recorder.start(1000);
         } catch {
+          clearTimeout(recording.drawTimer);
+          stream.getTracks().forEach(track => { try { track.stop(); } catch {} });
+          this.rec = null;
           showToast('Не удалось начать запись', 'error');
           this.resetRecordingUI();
           return;
@@ -3278,6 +3344,8 @@
         if (!this.rec) return;
         const rec = this.rec;
         clearInterval(rec.timer);
+        clearTimeout(rec.drawTimer);
+        rec.drawTimer = 0;
         try {
           if (rec.recorder.state !== 'inactive') rec.recorder.stop();
         } catch {
@@ -3289,6 +3357,7 @@
       resetRecordingUI() {
         if (this.rec) {
           clearInterval(this.rec.timer);
+          clearTimeout(this.rec.drawTimer);
           this.rec = null;
         }
         this.root.classList.remove('is-recording');
