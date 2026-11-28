@@ -1,0 +1,3641 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#08090c">
+  <title>iCSee Web — локальный просмотр камер</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%232b6cff'/%3E%3Cpath d='M8 12h9a3 3 0 0 1 0 6H8z' fill='white'/%3E%3Ccircle cx='22' cy='15' r='4' fill='white'/%3E%3Ccircle cx='22' cy='15' r='1.6' fill='%232b6cff'/%3E%3Cpath d='M12 8v3M10 25h7' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #07080b;
+      --bg-soft: #0b0d12;
+      --surface: #0f1218;
+      --surface-2: #141822;
+      --surface-3: #1a1f2b;
+      --line: rgba(255, 255, 255, .075);
+      --line-strong: rgba(255, 255, 255, .13);
+      --text: #eef1f7;
+      --text-soft: #c4cad7;
+      --muted: #8d95a7;
+      --faint: #60697b;
+      --accent: #6f92ff;
+      --accent-strong: #4f78ff;
+      --accent-soft: rgba(111, 146, 255, .13);
+      --green: #3ddc97;
+      --red: #ff5f6d;
+      --amber: #f6b84b;
+      --gold: #f7c858;
+      --radius: 17px;
+      --shadow: 0 20px 55px rgba(0, 0, 0, .35);
+      --font: "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { min-height: 100%; }
+    html { background: var(--bg); }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(1000px 560px at 50% -18%, rgba(74, 112, 255, .16), transparent 65%),
+        radial-gradient(700px 480px at 100% 8%, rgba(41, 201, 151, .045), transparent 68%),
+        var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+      overflow-x: hidden;
+    }
+    body.modal-open { overflow: hidden; }
+    button, input, select, textarea { font: inherit; }
+    button { color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+    a { color: inherit; }
+    svg.icon {
+      display: block;
+      width: 19px;
+      height: 19px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex: 0 0 auto;
+    }
+    .hidden { display: none !important; }
+    .visually-hidden {
+      position: absolute !important;
+      width: 1px; height: 1px;
+      padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0, 0, 0, 0);
+      white-space: nowrap; border: 0;
+    }
+    ::selection { background: rgba(111, 146, 255, .35); }
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-track { background: #080a0e; }
+    ::-webkit-scrollbar-thumb { background: #252b38; border-radius: 20px; border: 2px solid #080a0e; }
+    ::-webkit-scrollbar-thumb:hover { background: #343c4e; }
+
+    .app { min-height: 100vh; display: flex; flex-direction: column; }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      border-bottom: 1px solid var(--line);
+      background: rgba(7, 8, 11, .8);
+      backdrop-filter: saturate(145%) blur(18px);
+      -webkit-backdrop-filter: saturate(145%) blur(18px);
+    }
+    .topbar-inner {
+      width: 100%;
+      max-width: 1800px;
+      margin: 0 auto;
+      min-height: 74px;
+      padding: 13px 30px;
+      display: flex;
+      align-items: center;
+      gap: 22px;
+    }
+    .brand { display: flex; align-items: center; gap: 11px; flex: 0 0 auto; text-decoration: none; }
+    .brand-mark {
+      width: 40px; height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(150deg, #7c9bff 0%, #3d69ff 55%, #1f47d8 100%);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.32), 0 7px 24px rgba(54, 95, 255, .3);
+      display: grid; place-items: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .brand-mark::after {
+      content: "";
+      position: absolute; inset: 0;
+      background: linear-gradient(160deg, rgba(255,255,255,.16), transparent 45%);
+    }
+    .brand-mark svg { width: 26px; height: 26px; position: relative; z-index: 1; }
+    .brand-copy { display: flex; align-items: baseline; gap: 8px; }
+    .brand-name { font-size: 18px; font-weight: 700; letter-spacing: -.035em; }
+    .brand-tag {
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: .13em;
+      color: #9db3ff;
+      padding: 3px 6px 2px;
+      border: 1px solid rgba(111, 146, 255, .28);
+      background: rgba(111, 146, 255, .09);
+      border-radius: 5px;
+      text-transform: uppercase;
+      transform: translateY(-1px);
+    }
+    .brand-sub { display: block; font-size: 10px; color: var(--faint); letter-spacing: .055em; margin-top: -2px; }
+
+    .header-spacer { flex: 1; }
+    .header-actions { display: flex; align-items: center; gap: 9px; }
+    .bridge-pill {
+      display: flex; align-items: center; gap: 8px;
+      height: 34px;
+      padding: 0 6px 0 11px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, .025);
+      font-size: 11.5px;
+      color: var(--muted);
+      white-space: nowrap;
+      transition: border-color .2s, background .2s;
+    }
+    .bridge-pill:hover { border-color: var(--line-strong); background: rgba(255,255,255,.04); }
+    .bridge-pill[data-state="online"] { color: #b8e9d1; border-color: rgba(61, 220, 151, .18); background: rgba(61, 220, 151, .055); }
+    .bridge-pill[data-state="offline"] { color: #f2cf94; border-color: rgba(246, 184, 75, .17); background: rgba(246, 184, 75, .05); }
+    .status-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--faint);
+      box-shadow: 0 0 0 3px rgba(255,255,255,.035);
+      flex: 0 0 auto;
+    }
+    [data-state="online"] > .status-dot, .status-dot.is-online { background: var(--green); box-shadow: 0 0 0 3px rgba(61,220,151,.11), 0 0 12px rgba(61,220,151,.5); }
+    [data-state="offline"] > .status-dot { background: var(--amber); box-shadow: 0 0 0 3px rgba(246,184,75,.11); }
+    [data-state="checking"] > .status-dot { background: var(--accent); animation: pulse 1.4s infinite; }
+    .bridge-version { color: var(--faint); font-size: 10px; }
+    .mini-icon {
+      width: 23px; height: 23px;
+      border-radius: 50%;
+      display: grid; place-items: center;
+      color: var(--faint);
+      flex: 0 0 auto;
+      transition: color .18s, background .18s, transform .35s;
+    }
+    .mini-icon:hover { color: var(--text); background: rgba(255,255,255,.07); }
+    .mini-icon:active { transform: rotate(45deg); }
+    .mini-icon svg { width: 13px; height: 13px; stroke-width: 2; }
+
+    .icon-button {
+      width: 38px; height: 38px;
+      border-radius: 11px;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,.022);
+      color: var(--text-soft);
+      display: inline-flex; align-items: center; justify-content: center;
+      transition: background .17s, border-color .17s, color .17s, transform .12s;
+      flex: 0 0 auto;
+    }
+    .icon-button:hover { background: rgba(255,255,255,.06); border-color: var(--line-strong); color: #fff; }
+    .icon-button:active { transform: scale(.96); }
+    .icon-button.is-active { color: var(--gold); }
+    .icon-button[disabled] { opacity: .35; cursor: not-allowed; }
+    .btn {
+      height: 40px;
+      padding: 0 16px;
+      border-radius: 11px;
+      display: inline-flex; align-items: center; justify-content: center;
+      gap: 8px;
+      border: 1px solid transparent;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      transition: background .17s, border-color .17s, color .17s, transform .12s, box-shadow .17s;
+    }
+    .btn svg { width: 16px; height: 16px; }
+    .btn:active { transform: translateY(1px); }
+    .btn-primary {
+      background: linear-gradient(180deg, #6287ff, #456cf4);
+      color: #fff;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.2), 0 8px 24px rgba(58, 95, 235, .24);
+    }
+    .btn-primary:hover { background: linear-gradient(180deg, #7294ff, #5279ff); box-shadow: inset 0 1px 0 rgba(255,255,255,.23), 0 10px 28px rgba(58, 95, 235, .31); }
+    .btn-ghost { border-color: var(--line); background: rgba(255,255,255,.026); color: var(--text-soft); }
+    .btn-ghost:hover { background: rgba(255,255,255,.065); border-color: var(--line-strong); color: var(--text); }
+    .btn-danger { background: rgba(255,95,109,.12); border-color: rgba(255,95,109,.25); color: #ff9aa2; }
+    .btn-danger:hover { background: rgba(255,95,109,.19); border-color: rgba(255,95,109,.4); color: #ffc0c5; }
+    .btn-danger-ghost { color: #ff8a94; border-color: transparent; background: transparent; }
+    .btn-danger-ghost:hover { background: rgba(255,95,109,.09); color: #ffb1b7; }
+    .btn-small { height: 32px; padding: 0 11px; font-size: 11.5px; border-radius: 9px; }
+    .btn-small svg { width: 14px; height: 14px; }
+
+    .content {
+      width: 100%;
+      max-width: 1800px;
+      margin: 0 auto;
+      padding: 22px 30px 30px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 17px;
+    }
+    .viewbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+    .viewbar-left, .viewbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .tabs {
+      display: flex;
+      gap: 3px;
+      padding: 4px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: rgba(14, 17, 23, .8);
+    }
+    .tab {
+      height: 33px;
+      padding: 0 12px;
+      border-radius: 8px;
+      display: flex; align-items: center; gap: 7px;
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 550;
+      transition: color .17s, background .17s;
+    }
+    .tab:hover { color: var(--text-soft); }
+    .tab.is-active {
+      color: #fff;
+      background: linear-gradient(180deg, #202638, #191e2b);
+      box-shadow: 0 1px 0 rgba(255,255,255,.06) inset, 0 4px 12px rgba(0,0,0,.2);
+    }
+    .tab-count {
+      min-width: 19px; height: 18px;
+      display: inline-grid; place-items: center;
+      padding: 0 5px;
+      border-radius: 6px;
+      font-size: 10px;
+      font-variant-numeric: tabular-nums;
+      color: var(--faint);
+      background: rgba(255,255,255,.045);
+      transition: color .17s, background .17s;
+    }
+    .tab.is-active .tab-count { color: #b7c6ff; background: rgba(111,146,255,.13); }
+    .grid-switch {
+      display: flex;
+      gap: 2px;
+      padding: 4px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      background: rgba(14, 17, 23, .8);
+    }
+    .grid-btn {
+      width: 32px; height: 31px;
+      border-radius: 7px;
+      display: grid; place-items: center;
+      color: var(--faint);
+      transition: color .17s, background .17s;
+    }
+    .grid-btn:hover { color: var(--text-soft); }
+    .grid-btn.is-active { color: #c9d5ff; background: rgba(111,146,255,.12); }
+    .grid-btn svg { width: 16px; height: 16px; }
+    .volume-box {
+      display: flex; align-items: center; gap: 6px;
+      height: 39px;
+      padding: 0 10px 0 2px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      background: rgba(14, 17, 23, .8);
+    }
+    .volume-box .icon-button { width: 33px; height: 33px; border: 0; background: transparent; }
+    .volume-box .icon-button:hover { background: rgba(255,255,255,.055); }
+    .volume-range {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 82px;
+      height: 18px;
+      background: transparent;
+      outline: none;
+      cursor: pointer;
+      --val: 80%;
+    }
+    .volume-range::-webkit-slider-runnable-track {
+      height: 3px;
+      border-radius: 3px;
+      background: linear-gradient(to right, var(--accent) 0 var(--val), #2c3342 var(--val) 100%);
+    }
+    .volume-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 12px; height: 12px;
+      margin-top: -4.5px;
+      border-radius: 50%;
+      background: #e8ecff;
+      border: 2px solid #4e73f4;
+      box-shadow: 0 2px 7px rgba(0,0,0,.4);
+      transition: transform .15s;
+    }
+    .volume-range:hover::-webkit-slider-thumb { transform: scale(1.13); }
+    .volume-range::-moz-range-track { height: 3px; background: #2c3342; border-radius: 3px; }
+    .volume-range::-moz-range-progress { height: 3px; background: var(--accent); border-radius: 3px; }
+    .volume-range::-moz-range-thumb { width: 10px; height: 10px; border: 2px solid #4e73f4; background: #e8ecff; border-radius: 50%; }
+    .volume-value { font-size: 10px; color: var(--faint); width: 28px; font-variant-numeric: tabular-nums; text-align: right; }
+
+    .bridge-banner {
+      display: flex; align-items: center; gap: 13px;
+      padding: 12px 14px;
+      border: 1px solid rgba(246, 184, 75, .18);
+      border-radius: 13px;
+      background:
+        linear-gradient(90deg, rgba(246, 184, 75, .08), rgba(246, 184, 75, .022) 75%),
+        rgba(15, 17, 23, .75);
+      animation: bannerIn .3s ease both;
+    }
+    .banner-icon {
+      width: 34px; height: 34px;
+      border-radius: 9px;
+      display: grid; place-items: center;
+      background: rgba(246,184,75,.1);
+      color: var(--amber);
+      flex: 0 0 auto;
+    }
+    .banner-icon svg { width: 17px; height: 17px; }
+    .banner-copy { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px; }
+    .banner-copy strong { font-size: 12.5px; font-weight: 650; color: #f2d7a6; }
+    .banner-copy span { font-size: 11.5px; color: #948b79; }
+    .banner-actions { display: flex; gap: 7px; flex: 0 0 auto; }
+
+    .stage { min-height: 300px; }
+    .camera-grid {
+      display: grid;
+      grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr));
+      gap: 14px;
+      align-items: stretch;
+    }
+    .camera-card {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      overflow: hidden;
+      background: linear-gradient(180deg, #11151d, #0e1117);
+      box-shadow: 0 1px 0 rgba(255,255,255,.025) inset, 0 10px 30px rgba(0,0,0,.13);
+      transition: border-color .2s, transform .2s, box-shadow .2s;
+      animation: cardIn .35s cubic-bezier(.2,.7,.2,1) both;
+    }
+    .camera-card:hover {
+      border-color: rgba(255,255,255,.12);
+      box-shadow: 0 1px 0 rgba(255,255,255,.035) inset, 0 16px 38px rgba(0,0,0,.24);
+      transform: translateY(-1px);
+    }
+    .camera-card.is-live { border-color: rgba(255,255,255,.09); }
+    .video-shell {
+      position: relative;
+      aspect-ratio: 16 / 9;
+      overflow: hidden;
+      background: #05070a;
+      isolation: isolate;
+      user-select: none;
+    }
+    .video-shell::after {
+      content: "";
+      position: absolute; inset: 0;
+      z-index: 3;
+      pointer-events: none;
+      background:
+        linear-gradient(to bottom, rgba(2,4,8,.46), transparent 24%),
+        linear-gradient(to top, rgba(2,4,8,.38), transparent 28%);
+    }
+    .camera-card video, .camera-card .poster {
+      position: absolute; inset: 0;
+      width: 100%; height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .camera-card video {
+      z-index: 2;
+      opacity: 0;
+      transform-origin: 50% 50%;
+      transition: opacity .28s ease, transform .18s ease;
+      background: #000;
+    }
+    .camera-card.is-live video { opacity: 1; }
+    .camera-card .poster {
+      z-index: 1;
+      opacity: 0;
+      transition: opacity .3s;
+    }
+    .camera-card .poster.is-loaded { opacity: .78; }
+    .camera-card.is-live .poster { opacity: 0; }
+    .video-placeholder {
+      position: absolute; inset: 0;
+      z-index: 0;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 9px;
+      color: #465064;
+      background:
+        radial-gradient(60% 90% at 50% 30%, rgba(66, 94, 170, .08), transparent 65%),
+        repeating-linear-gradient(135deg, rgba(255,255,255,.012) 0 1px, transparent 1px 9px),
+        #070a0f;
+    }
+    .video-placeholder svg { width: 30px; height: 30px; stroke-width: 1.35; opacity: .72; }
+    .video-placeholder span { font-size: 10.5px; letter-spacing: .055em; text-transform: uppercase; }
+    .camera-card.is-live .video-placeholder { opacity: 0; }
+    .camera-card.is-live .video-placeholder .spinner { display: none; }
+    .spinner {
+      width: 14px; height: 14px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(111,146,255,.2);
+      border-top-color: var(--accent);
+      animation: spin .8s linear infinite;
+    }
+    .tile-top {
+      position: absolute; top: 10px; left: 10px; right: 10px;
+      z-index: 5;
+      display: flex; align-items: flex-start; justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity .2s;
+    }
+    .camera-card:hover .tile-top, .camera-card.is-live .tile-top, .camera-card.is-error .tile-top { opacity: 1; }
+    .tile-top-left { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    .chip {
+      height: 23px;
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 0 8px;
+      border-radius: 6px;
+      border: 1px solid rgba(255,255,255,.1);
+      background: rgba(8, 11, 16, .68);
+      backdrop-filter: blur(9px);
+      -webkit-backdrop-filter: blur(9px);
+      color: #cbd2df;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: .085em;
+      text-transform: uppercase;
+    }
+    .chip-live { color: #ffd9dc; }
+    .chip-live .rec-dot {
+      width: 5px; height: 5px;
+      border-radius: 50%;
+      background: var(--red);
+      box-shadow: 0 0 8px rgba(255,95,109,.8);
+      animation: pulse 1.8s infinite;
+    }
+    .chip-mode { color: #b5c4ff; border-color: rgba(111,146,255,.17); }
+    .tile-top-actions { display: flex; gap: 5px; pointer-events: auto; }
+    .glass-btn {
+      width: 27px; height: 27px;
+      display: grid; place-items: center;
+      border-radius: 7px;
+      border: 1px solid rgba(255,255,255,.1);
+      background: rgba(8, 11, 16, .64);
+      backdrop-filter: blur(9px);
+      -webkit-backdrop-filter: blur(9px);
+      color: #c7cfdd;
+      opacity: 0;
+      transform: translateY(-2px);
+      transition: opacity .18s, background .17s, color .17s, transform .18s;
+    }
+    .camera-card:hover .glass-btn, .glass-btn:focus-visible { opacity: 1; transform: none; }
+    .glass-btn:hover { color: #fff; background: rgba(25, 31, 43, .9); }
+    .glass-btn svg { width: 14px; height: 14px; }
+    .rec-timer {
+      position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+      z-index: 6;
+      height: 23px;
+      display: flex; align-items: center; gap: 6px;
+      padding: 0 8px;
+      background: rgba(20, 5, 8, .76);
+      border: 1px solid rgba(255,95,109,.3);
+      border-radius: 6px;
+      color: #ffc2c6;
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: .06em;
+      font-variant-numeric: tabular-nums;
+      backdrop-filter: blur(8px);
+    }
+    .rec-timer .rec-dot { width: 5px; height: 5px; background: var(--red); border-radius: 50%; animation: pulse 1.2s infinite; }
+    .zoom-controls {
+      position: absolute;
+      left: 50%; bottom: 10px;
+      transform: translateX(-50%) translateY(4px);
+      z-index: 6;
+      display: flex; align-items: center;
+      height: 28px;
+      border: 1px solid rgba(255,255,255,.1);
+      border-radius: 8px;
+      background: rgba(8, 11, 16, .7);
+      backdrop-filter: blur(9px);
+      -webkit-backdrop-filter: blur(9px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .2s, transform .2s;
+      overflow: hidden;
+    }
+    .camera-card:hover .zoom-controls { opacity: 1; pointer-events: auto; transform: translateX(-50%); }
+    .zoom-controls button {
+      height: 27px; min-width: 27px;
+      padding: 0 3px;
+      display: grid; place-items: center;
+      color: #c5cedd;
+      font-size: 9.5px;
+      font-variant-numeric: tabular-nums;
+      transition: background .16s, color .16s;
+    }
+    .zoom-controls button:hover { background: rgba(255,255,255,.08); color: #fff; }
+    .zoom-controls .zoom-value { min-width: 43px; border-left: 1px solid rgba(255,255,255,.07); border-right: 1px solid rgba(255,255,255,.07); }
+    .zoom-controls svg { width: 13px; height: 13px; }
+    .stream-error {
+      position: absolute; inset: 0;
+      z-index: 7;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 8px;
+      padding: 18px;
+      text-align: center;
+      background: linear-gradient(180deg, rgba(7,9,13,.55), rgba(7,9,13,.86));
+      backdrop-filter: blur(2px);
+    }
+    .stream-error svg { width: 21px; height: 21px; color: #ff8b94; }
+    .stream-error p { margin: 0; max-width: 290px; color: #b9c1cf; font-size: 11.5px; line-height: 1.45; }
+    .stream-error .btn { height: 29px; padding: 0 10px; font-size: 11px; margin-top: 2px; }
+
+    .card-info {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 9px 10px 13px;
+      border-top: 1px solid var(--line);
+      background: linear-gradient(180deg, rgba(18,22,30,.94), rgba(13,16,23,.97));
+      min-height: 57px;
+    }
+    .card-meta { flex: 1; min-width: 0; }
+    .card-title-row { display: flex; align-items: center; gap: 5px; min-width: 0; }
+    .camera-name {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 620;
+      line-height: 1.32;
+      letter-spacing: -.012em;
+      color: #edf0f6;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .fav-btn {
+      width: 23px; height: 23px;
+      display: grid; place-items: center;
+      border-radius: 6px;
+      color: #5d6677;
+      flex: 0 0 auto;
+      transition: color .17s, background .17s, transform .15s;
+    }
+    .fav-btn:hover { color: var(--gold); background: rgba(247,200,88,.08); }
+    .fav-btn:active { transform: scale(.9); }
+    .fav-btn svg { width: 13px; height: 13px; stroke-width: 1.9; }
+    .fav-btn.is-favorite { color: var(--gold); }
+    .fav-btn.is-favorite svg { fill: currentColor; }
+    .card-sub {
+      display: flex; align-items: center; gap: 6px;
+      margin-top: 1px;
+      color: var(--faint);
+      font-size: 10px;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+    .card-sub .status-text { color: #7e889a; }
+    .camera-card[data-status="live"] .card-sub .status-text { color: #79a98f; }
+    .camera-card[data-status="error"] .card-sub .status-text { color: #c98389; }
+    .camera-card[data-status="connecting"] .card-sub .status-text { color: #8996ad; }
+    .card-status-dot { width: 5px; height: 5px; border-radius: 50%; background: #596273; flex: 0 0 auto; }
+    .camera-card[data-status="live"] .card-status-dot { background: var(--green); box-shadow: 0 0 7px rgba(61,220,151,.57); }
+    .camera-card[data-status="connecting"] .card-status-dot { background: var(--accent); animation: pulse 1.4s infinite; }
+    .camera-card[data-status="error"] .card-status-dot { background: var(--red); }
+    .meta-sep { width: 2px; height: 2px; border-radius: 50%; background: #414958; flex: 0 0 auto; }
+    .card-actions { display: flex; align-items: center; gap: 1px; flex: 0 0 auto; }
+    .tile-btn {
+      width: 30px; height: 30px;
+      display: grid; place-items: center;
+      border-radius: 7px;
+      color: #6f7889;
+      transition: color .16s, background .16s;
+    }
+    .tile-btn:hover { color: #e4e9f3; background: rgba(255,255,255,.055); }
+    .tile-btn.is-recording { color: #ff8992; background: rgba(255,95,109,.1); }
+    .tile-btn svg { width: 15px; height: 15px; }
+    .tile-btn.is-muted { color: #596273; }
+
+    .empty-tile {
+      min-height: 230px;
+      border: 1px dashed rgba(255,255,255,.1);
+      border-radius: var(--radius);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 9px;
+      background: linear-gradient(180deg, rgba(255,255,255,.012), transparent);
+      color: #515b6e;
+      transition: border-color .2s, background .2s, color .2s;
+      font-size: 11px;
+      letter-spacing: .015em;
+    }
+    .empty-tile:hover { border-color: rgba(111,146,255,.35); background: rgba(111,146,255,.035); color: #93a8e8; }
+    .empty-tile .empty-plus {
+      width: 34px; height: 34px;
+      display: grid; place-items: center;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,.1);
+      background: rgba(255,255,255,.025);
+      transition: background .2s, border-color .2s, transform .2s;
+    }
+    .empty-tile:hover .empty-plus { background: rgba(111,146,255,.1); border-color: rgba(111,146,255,.25); transform: scale(1.04); }
+    .empty-plus svg { width: 16px; height: 16px; }
+
+    .pager { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 2px 0 6px; }
+    .page-btn { width: 30px; height: 30px; border: 1px solid var(--line); border-radius: 8px; display: grid; place-items: center; color: var(--muted); transition: background .16s,color .16s; }
+    .page-btn:hover:not(:disabled) { color: #fff; background: rgba(255,255,255,.05); }
+    .page-btn:disabled { opacity: .3; cursor: default; }
+    .page-btn svg { width: 15px; height: 15px; }
+    .page-label { font-size: 11px; color: var(--faint); min-width: 48px; text-align: center; font-variant-numeric: tabular-nums; }
+
+    .empty-card {
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background:
+        radial-gradient(650px 330px at 24% 10%, rgba(94, 129, 255, .11), transparent 65%),
+        linear-gradient(160deg, rgba(19, 23, 32, .88), rgba(10, 12, 17, .94));
+      padding: clamp(28px, 5vw, 62px);
+      display: grid;
+      grid-template-columns: minmax(240px, .82fr) minmax(300px, 1.18fr);
+      align-items: center;
+      gap: clamp(24px, 5vw, 70px);
+      overflow: hidden;
+      position: relative;
+    }
+    .empty-card::before {
+      content: "";
+      position: absolute;
+      top: -140px; right: -100px;
+      width: 380px; height: 380px;
+      border-radius: 50%;
+      border: 1px solid rgba(111,146,255,.08);
+      box-shadow: 0 0 0 48px rgba(111,146,255,.018), 0 0 0 96px rgba(111,146,255,.012);
+      pointer-events: none;
+    }
+    .empty-visual { position: relative; display: grid; place-items: center; min-height: 250px; }
+    .empty-orbit {
+      position: absolute;
+      width: min(330px, 90%);
+      aspect-ratio: 1;
+      border-radius: 50%;
+      border: 1px solid rgba(111,146,255,.12);
+      box-shadow: 0 0 0 35px rgba(111,146,255,.025), 0 0 0 70px rgba(111,146,255,.012);
+    }
+    .empty-device {
+      position: relative;
+      width: 132px; height: 132px;
+      border-radius: 31px;
+      display: grid; place-items: center;
+      background: linear-gradient(155deg, #222b42, #111624 68%);
+      border: 1px solid rgba(140, 165, 255, .23);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 24px 65px rgba(0,0,0,.45), 0 0 50px rgba(79,120,255,.1);
+      color: #a9bbff;
+      z-index: 1;
+    }
+    .empty-device svg { width: 56px; height: 56px; stroke-width: 1.25; }
+    .empty-device::after {
+      content: "";
+      position: absolute; right: 22px; bottom: 23px;
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 12px rgba(61,220,151,.65);
+    }
+    .empty-badge {
+      position: absolute;
+      right: 0; top: 28px;
+      display: flex; align-items: center; gap: 6px;
+      padding: 7px 9px;
+      border: 1px solid var(--line-strong);
+      border-radius: 8px;
+      background: rgba(18,22,31,.9);
+      color: #aab3c4;
+      font-size: 9px;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      box-shadow: 0 8px 24px rgba(0,0,0,.3);
+    }
+    .empty-badge svg { width: 13px; height: 13px; color: var(--green); }
+    .empty-copy { position: relative; z-index: 1; max-width: 620px; }
+    .eyebrow { font-size: 9.5px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: #7f95de; }
+    .empty-copy h1 { margin: 11px 0 10px; font-size: clamp(25px, 3vw, 39px); line-height: 1.12; letter-spacing: -.045em; font-weight: 680; color: #f1f3f8; }
+    .empty-copy p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.65; max-width: 545px; }
+    .empty-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 22px; }
+    .feature-row { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 22px; padding-top: 17px; border-top: 1px solid var(--line); }
+    .feature-item { display: flex; align-items: center; gap: 6px; color: var(--faint); font-size: 10px; }
+    .feature-item svg { width: 13px; height: 13px; color: #738ada; }
+    .empty-filter {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 9px;
+      min-height: 300px;
+      border: 1px dashed var(--line);
+      border-radius: var(--radius);
+      text-align: center;
+      color: var(--muted);
+    }
+    .empty-filter .empty-filter-icon { width: 45px; height: 45px; display: grid; place-items: center; border-radius: 13px; border: 1px solid var(--line); color: var(--gold); background: rgba(247,200,88,.05); }
+    .empty-filter h2 { margin: 2px 0 -3px; color: var(--text-soft); font-size: 15px; font-weight: 600; }
+    .empty-filter p { margin: 0; font-size: 11.5px; color: var(--faint); }
+
+    .footer {
+      width: 100%; max-width: 1800px; margin: 0 auto;
+      padding: 0 30px 24px;
+      color: #4c5464;
+      font-size: 10px;
+      display: flex; align-items: center; justify-content: space-between; gap: 14px;
+      flex-wrap: wrap;
+    }
+    .footer-left, .footer-right { display: flex; align-items: center; gap: 7px; }
+    .footer svg { width: 12px; height: 12px; }
+    .footer .sep { width: 3px; height: 3px; border-radius: 50%; background: #333a47; }
+    .footer-version { color: #3c4452; }
+
+    .modal-layer {
+      position: fixed; inset: 0;
+      z-index: 100;
+      display: flex; align-items: center; justify-content: center;
+      padding: 20px;
+      visibility: hidden;
+      opacity: 0;
+      transition: visibility 0s linear .2s, opacity .2s ease;
+    }
+    .modal-layer.is-open { visibility: visible; opacity: 1; transition-delay: 0s; }
+    .modal-layer.is-stacked { z-index: 110; }
+    .modal-backdrop { position: absolute; inset: 0; background: rgba(2, 4, 8, .72); backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px); }
+    .modal {
+      position: relative;
+      width: min(590px, 100%);
+      max-height: calc(100vh - 40px);
+      max-height: calc(100dvh - 40px);
+      overflow-y: auto;
+      border: 1px solid rgba(255,255,255,.11);
+      border-radius: 21px;
+      background:
+        radial-gradient(500px 200px at 20% 0%, rgba(75, 107, 200, .08), transparent 70%),
+        linear-gradient(165deg, #151922, #0f1219 65%);
+      box-shadow: 0 30px 90px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.035);
+      transform: translateY(10px) scale(.993);
+      transition: transform .24s cubic-bezier(.2,.8,.2,1);
+    }
+    .modal-layer.is-open .modal { transform: none; }
+    .modal.modal-sm { width: min(430px, 100%); }
+    .modal-head {
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 14px;
+      padding: 23px 24px 0;
+    }
+    .modal-eyebrow { margin: 0 0 5px; color: #7d91d3; font-size: 9px; font-weight: 700; letter-spacing: .15em; text-transform: uppercase; }
+    .modal-head h2 { margin: 0; font-size: 20px; line-height: 1.25; letter-spacing: -.03em; font-weight: 650; color: #f0f2f7; }
+    .modal-sub { margin: 6px 0 0; color: var(--muted); font-size: 11.5px; line-height: 1.5; max-width: 420px; }
+    .modal-close { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; color: var(--faint); flex: 0 0 auto; transition: background .16s, color .16s; }
+    .modal-close:hover { background: rgba(255,255,255,.055); color: #fff; }
+    .modal-close svg { width: 17px; height: 17px; }
+    .modal-body { padding: 20px 24px 23px; display: flex; flex-direction: column; gap: 17px; }
+    .modal-foot {
+      display: flex; align-items: center; gap: 8px;
+      padding: 15px 24px;
+      border-top: 1px solid var(--line);
+      background: rgba(8,10,15,.3);
+    }
+    .modal-foot .spacer { flex: 1; }
+
+    .input-label { display: block; margin-bottom: 6px; color: #aeb6c6; font-size: 10.5px; font-weight: 600; letter-spacing: .015em; }
+    .field { min-width: 0; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 11px; }
+    .span-2 { grid-column: span 2; }
+    .input {
+      width: 100%; height: 40px;
+      padding: 0 11px;
+      border: 1px solid #252b39;
+      border-radius: 9px;
+      outline: none;
+      background: #0b0e14;
+      color: #e9edf5;
+      font-size: 12.5px;
+      transition: border-color .17s, box-shadow .17s, background .17s;
+    }
+    .input::placeholder { color: #4f586a; }
+    .input:hover { border-color: #303746; }
+    .input:focus { border-color: rgba(111,146,255,.62); box-shadow: 0 0 0 3px rgba(91,125,235,.1); background: #0c1017; }
+    .input[type="password"] { letter-spacing: .04em; }
+    .input-with-action { position: relative; }
+    .input-with-action .input { padding-right: 37px; }
+    .field-action {
+      position: absolute; right: 5px; top: 5px;
+      width: 30px; height: 30px;
+      border-radius: 7px;
+      display: grid; place-items: center;
+      color: #606a7c;
+      transition: color .16s, background .16s;
+    }
+    .field-action:hover { color: #c7d0df; background: rgba(255,255,255,.055); }
+    .field-action svg { width: 15px; height: 15px; }
+    .field-hint { margin: 5px 0 0; color: #555f72; font-size: 9.5px; line-height: 1.45; }
+    .proto-picker, .stream-picker { display: flex; gap: 5px; }
+    .choice {
+      flex: 1;
+      min-width: 0;
+      min-height: 40px;
+      padding: 7px 9px;
+      border: 1px solid #232936;
+      border-radius: 8px;
+      background: #0b0e14;
+      color: #858fa2;
+      text-align: left;
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.3;
+      transition: color .16s, border-color .16s, background .16s;
+    }
+    .choice span { display: block; margin-top: 2px; font-size: 8.5px; font-weight: 500; letter-spacing: .01em; color: #505a6d; }
+    .choice:hover { border-color: #343c4d; color: #b6bfce; }
+    .choice.is-active { color: #cdd9ff; border-color: rgba(111,146,255,.43); background: rgba(74,107,220,.12); box-shadow: 0 0 0 1px rgba(111,146,255,.06) inset; }
+    .choice.is-active span { color: #788dca; }
+    .stream-picker .choice { text-align: center; min-height: 36px; padding: 7px 8px; }
+    .switch-row {
+      display: flex; align-items: center; gap: 11px;
+      padding: 10px 11px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: rgba(255,255,255,.018);
+      cursor: pointer;
+    }
+    .switch-row .switch-text { flex: 1; min-width: 0; }
+    .switch-row .switch-title { display: block; color: #b8c0cf; font-size: 11px; font-weight: 550; }
+    .switch-row .switch-hint { display: block; margin-top: 1px; color: #555e70; font-size: 9.5px; }
+    .switch { position: relative; width: 31px; height: 18px; flex: 0 0 auto; }
+    .switch input { position: absolute; opacity: 0; pointer-events: none; }
+    .switch-track {
+      position: absolute; inset: 0;
+      border-radius: 20px;
+      background: #29303d;
+      transition: background .18s;
+    }
+    .switch-track::after {
+      content: "";
+      position: absolute; left: 3px; top: 3px;
+      width: 12px; height: 12px;
+      border-radius: 50%;
+      background: #828b9b;
+      transition: transform .18s, background .18s;
+    }
+    .switch input:checked + .switch-track { background: rgba(247,200,88,.36); }
+    .switch input:checked + .switch-track::after { transform: translateX(13px); background: var(--gold); }
+    .form-note {
+      display: flex; gap: 8px;
+      padding: 9px 10px;
+      border: 1px solid rgba(111,146,255,.12);
+      border-radius: 8px;
+      background: rgba(111,146,255,.045);
+      color: #7d8ba7;
+      font-size: 9.5px;
+      line-height: 1.5;
+    }
+    .form-note svg { width: 14px; height: 14px; margin-top: 1px; color: #8098e6; flex: 0 0 auto; }
+    .form-section { display: flex; flex-direction: column; gap: 8px; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+
+    .settings-section { padding: 0 0 18px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
+    .settings-section:last-child { border-bottom: 0; padding-bottom: 0; }
+    .settings-section h3 { margin: 0; font-size: 12px; font-weight: 650; color: #d6dceb; letter-spacing: -.01em; }
+    .settings-section p { margin: -4px 0 1px; color: #667084; font-size: 10px; line-height: 1.55; }
+    .bridge-input-row { display: flex; gap: 7px; }
+    .bridge-input-row .input { flex: 1; }
+    .bridge-input-row .btn { flex: 0 0 auto; }
+    .inline-test { min-height: 17px; font-size: 10px; color: #687286; display: flex; align-items: center; gap: 6px; }
+    .inline-test.is-ok { color: #7ecaa5; }
+    .inline-test.is-error { color: #dc9297; }
+    .inline-test svg { width: 12px; height: 12px; }
+    .data-action-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid rgba(255,255,255,.045); }
+    .data-action-row:last-child { border-bottom: 0; padding-bottom: 0; }
+    .data-action-row .data-copy { flex: 1; min-width: 0; }
+    .data-action-row strong { display: block; color: #b8c0cf; font-size: 10.5px; font-weight: 550; }
+    .data-action-row span { display: block; margin-top: 1px; color: #565f71; font-size: 9.5px; }
+    .data-action-row .btn { height: 31px; font-size: 10.5px; padding: 0 10px; }
+    .security-note {
+      display: flex; gap: 8px;
+      padding: 10px 11px;
+      border: 1px solid rgba(61,220,151,.1);
+      border-radius: 8px;
+      background: rgba(61,220,151,.035);
+      color: #738f83;
+      font-size: 9.5px;
+      line-height: 1.55;
+    }
+    .security-note svg { width: 14px; height: 14px; color: #74b79a; flex: 0 0 auto; margin-top: 1px; }
+
+    .steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 11px; }
+    .step { display: flex; gap: 10px; align-items: flex-start; }
+    .step-num { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; flex: 0 0 auto; color: #9cb2f5; background: rgba(111,146,255,.1); border: 1px solid rgba(111,146,255,.16); font-size: 9.5px; font-weight: 700; }
+    .step p { margin: 1px 0 0; color: #8c95a7; font-size: 11px; line-height: 1.55; }
+    .step strong { color: #c5cddd; font-weight: 600; }
+    .help-status { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 11px; border: 1px solid var(--line); border-radius: 8px; background: rgba(255,255,255,.017); font-size: 10px; color: #6c7689; }
+    .help-status-left { display: flex; align-items: center; gap: 7px; }
+    .help-download { display: flex; gap: 8px; flex-wrap: wrap; }
+    .help-download .btn { flex: 1; min-width: 150px; }
+    .help-footer-note { color: #555f70; font-size: 9.5px; line-height: 1.5; margin: 0; }
+    code { font-family: "Cascadia Code", Consolas, monospace; font-size: .92em; color: #bccbff; background: rgba(111,146,255,.08); border: 1px solid rgba(111,146,255,.1); border-radius: 4px; padding: 1px 4px; }
+
+    .toast-stack {
+      position: fixed; right: 20px; bottom: 20px;
+      z-index: 200;
+      display: flex; flex-direction: column; gap: 7px;
+      width: min(345px, calc(100vw - 40px));
+      pointer-events: none;
+    }
+    .toast {
+      display: flex; align-items: flex-start; gap: 9px;
+      padding: 10px 12px;
+      border: 1px solid var(--line-strong);
+      border-radius: 10px;
+      background: rgba(18, 22, 30, .95);
+      box-shadow: 0 15px 38px rgba(0,0,0,.4);
+      backdrop-filter: blur(12px);
+      color: #cbd2df;
+      font-size: 11px;
+      line-height: 1.45;
+      pointer-events: auto;
+      animation: toastIn .25s cubic-bezier(.2,.8,.2,1) both;
+    }
+    .toast.is-leaving { animation: toastOut .2s ease forwards; }
+    .toast-icon { width: 17px; height: 17px; flex: 0 0 auto; margin-top: 1px; color: var(--green); }
+    .toast.is-error .toast-icon { color: #ff8b94; }
+    .toast.is-info .toast-icon { color: #93a8ef; }
+    .toast svg { width: 15px; height: 15px; }
+    .toast div { flex: 1; }
+
+    .app:fullscreen { background: var(--bg); overflow-y: auto; }
+    .app:fullscreen .topbar { border-bottom-color: rgba(255,255,255,.06); }
+    .app:fullscreen .topbar-inner { max-width: none; padding-top: 9px; padding-bottom: 9px; min-height: 58px; }
+    .app:fullscreen .content { max-width: none; padding-top: 13px; }
+    .app:fullscreen .footer { display: none; }
+    .app:fullscreen .empty-card { display: none; }
+    .app:fullscreen .camera-grid { gap: 10px; }
+    .app:fullscreen .btn-label { display: none; }
+    .app:fullscreen .header-actions .btn-primary { width: 38px; padding: 0; }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .34; } }
+    @keyframes cardIn { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: none; } }
+    @keyframes bannerIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+    @keyframes toastIn { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+    @keyframes toastOut { to { opacity: 0; transform: translateY(4px) scale(.99); } }
+
+    @media (max-width: 1280px) {
+      .camera-grid[data-grid="9"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 1060px) {
+      .topbar-inner, .content, .footer { padding-left: 22px; padding-right: 22px; }
+      .empty-card { grid-template-columns: 1fr; gap: 12px; padding: 34px; }
+      .empty-visual { min-height: 195px; }
+      .empty-device { width: 106px; height: 106px; border-radius: 25px; }
+      .empty-device svg { width: 44px; height: 44px; }
+      .empty-orbit { width: 215px; }
+      .empty-badge { top: 4px; right: 10%; }
+      .empty-copy { text-align: left; }
+    }
+    @media (max-width: 860px) {
+      .topbar-inner { gap: 12px; min-height: 64px; padding-top: 10px; padding-bottom: 10px; }
+      .brand-mark { width: 34px; height: 34px; border-radius: 10px; }
+      .brand-mark svg { width: 22px; height: 22px; }
+      .brand-name { font-size: 16px; }
+      .brand-sub { display: none; }
+      .bridge-version { display: none; }
+      .bridge-pill { max-width: 170px; }
+      .bridge-label { overflow: hidden; text-overflow: ellipsis; }
+      .header-actions .btn-primary .btn-label { display: none; }
+      .header-actions .btn-primary { width: 38px; padding: 0; }
+      .viewbar { align-items: stretch; }
+      .viewbar-left, .viewbar-right { justify-content: space-between; width: 100%; }
+      .viewbar-right { justify-content: flex-end; }
+      .camera-grid { grid-template-columns: 1fr !important; }
+      .empty-tile { min-height: 156px; }
+      .banner-actions .btn-ghost { display: none; }
+      .footer { padding-bottom: 18px; }
+    }
+    @media (max-width: 620px) {
+      .topbar-inner, .content { padding-left: 14px; padding-right: 14px; }
+      .content { padding-top: 15px; gap: 13px; }
+      .brand-tag { display: none; }
+      .bridge-pill { max-width: 128px; padding-left: 8px; }
+      .header-actions { gap: 6px; }
+      .icon-button { width: 36px; height: 36px; }
+      .tabs { width: 100%; }
+      .tab { flex: 1; justify-content: center; }
+      .viewbar-right { gap: 7px; }
+      .volume-box { padding-right: 3px; }
+      .volume-range, .volume-value { display: none; }
+      .grid-switch { flex: 1; justify-content: space-between; }
+      .grid-btn { flex: 1; }
+      .banner-copy span { display: none; }
+      .banner-icon { display: none; }
+      .bridge-banner { padding: 9px 10px; gap: 8px; }
+      .banner-actions .btn { height: 28px; font-size: 10px; padding: 0 8px; }
+      .banner-actions .btn svg { display: none; }
+      .card-info { padding-left: 11px; gap: 6px; }
+      .tile-btn { width: 29px; }
+      .zoom-controls { opacity: 1; pointer-events: auto; transform: translateX(-50%); bottom: 8px; }
+      .glass-btn { opacity: 1; transform: none; }
+      .tile-top { opacity: 1; }
+      .camera-grid { gap: 10px; }
+      .empty-card { padding: 25px 20px; border-radius: 17px; }
+      .empty-visual { min-height: 160px; }
+      .empty-orbit { width: 170px; }
+      .empty-device { width: 88px; height: 88px; border-radius: 21px; }
+      .empty-device svg { width: 36px; height: 36px; }
+      .empty-badge { display: none; }
+      .empty-copy h1 { font-size: 26px; margin-top: 8px; }
+      .empty-copy p { font-size: 12px; }
+      .empty-actions .btn { flex: 1; }
+      .feature-row { gap: 7px 12px; margin-top: 17px; }
+      .feature-item { font-size: 9.5px; }
+      .form-grid, .form-row { grid-template-columns: 1fr; }
+      .span-2 { grid-column: span 1; }
+      .modal-layer { padding: 10px; align-items: flex-end; }
+      .modal { max-height: calc(100dvh - 20px); border-radius: 19px; }
+      .modal-head { padding: 19px 18px 0; }
+      .modal-body { padding: 17px 18px 19px; gap: 14px; }
+      .modal-foot { padding: 12px 18px; padding-bottom: max(12px, env(safe-area-inset-bottom)); flex-wrap: wrap; }
+      .modal-foot .btn { flex: 1; }
+      .modal-foot .spacer { display: none; }
+      .modal-foot .btn-danger-ghost { flex: 0 0 auto; }
+      .modal.modal-sm { width: 100%; }
+      .footer { padding-left: 14px; padding-right: 14px; font-size: 9px; }
+      .toast-stack { right: 12px; bottom: 12px; width: calc(100vw - 24px); }
+      .proto-picker .choice { padding: 7px 6px; font-size: 10px; }
+      .proto-picker .choice span { display: none; }
+      .bridge-input-row { flex-wrap: wrap; }
+      .bridge-input-row .btn { flex: 1; }
+      .pager { padding-bottom: 4px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+    }
+  </style>
+</head>
+<body>
+  <svg class="visually-hidden" aria-hidden="true" focusable="false">
+    <defs>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66L20 8"/><path d="M20 3v5h-5"/></symbol>
+      <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2.8 2.86 5.8 6.4.93-4.63 4.51 1.09 6.37L12 17.4l-5.72 3.01 1.09-6.37L2.74 9.53l6.4-.93L12 2.8z"/></symbol>
+      <symbol id="i-grid-1" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/></symbol>
+      <symbol id="i-grid-4" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.2"/></symbol>
+      <symbol id="i-grid-9" viewBox="0 0 24 24"><rect x="4" y="4" width="4" height="4" rx="1"/><rect x="10" y="4" width="4" height="4" rx="1"/><rect x="16" y="4" width="4" height="4" rx="1"/><rect x="4" y="10" width="4" height="4" rx="1"/><rect x="10" y="10" width="4" height="4" rx="1"/><rect x="16" y="10" width="4" height="4" rx="1"/><rect x="4" y="16" width="4" height="4" rx="1"/><rect x="10" y="16" width="4" height="4" rx="1"/><rect x="16" y="16" width="4" height="4" rx="1"/></symbol>
+      <symbol id="i-maximize" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
+      <symbol id="i-minimize" viewBox="0 0 24 24"><path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3"/></symbol>
+      <symbol id="i-expand" viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></symbol>
+      <symbol id="i-volume" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/></symbol>
+      <symbol id="i-volume-low" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></symbol>
+      <symbol id="i-volume-x" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m22 9-6 6M16 9l6 6"/></symbol>
+      <symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3.2"/></symbol>
+      <symbol id="i-record" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="1.6" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+      <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+      <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+      <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></symbol>
+      <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></symbol>
+      <symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="M2 8.82a15 15 0 0 1 4.17-2.65M10.66 5c4.01-.36 8.14.9 11.34 3.76M5 12.86a10 10 0 0 1 5.17-2.3M14 11c1.74.2 3.44.94 5 2.16M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01M2 2l20 20"/></symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m20 6-11 11-5-5"/></symbol>
+      <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+      <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24M10.73 5.08A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a13.2 13.2 0 0 1-1.67 2.68M6.61 6.61A13.5 13.5 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.39-1.61M2 2l20 20"/></symbol>
+      <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+      <symbol id="i-cctv" viewBox="0 0 24 24"><path d="M16.75 12.5 21 14l-1.5 4-8.5-3"/><path d="M6 13.5 2 12l3-9 14 5-2 6z"/><path d="m9 7 6 2"/><path d="M12 14v5M9 21h6"/></symbol>
+      <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 2.2-3 4M12 17h.01"/></symbol>
+      <symbol id="i-external" viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+      <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+      <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></symbol>
+      <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></symbol>
+      <symbol id="i-crosshair" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
+      <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M7 17 17 7M7 7h10v10"/></symbol>
+    </defs>
+  </svg>
+
+  <div class="app" id="app">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand" aria-label="iCSee Web">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none">
+              <rect x="6.5" y="10.5" width="13" height="9" rx="2.6" fill="white"/>
+              <rect x="18" y="12" width="6" height="6" rx="2" fill="white"/>
+              <circle cx="21" cy="15" r="2.1" fill="#3567ff"/>
+              <circle cx="21" cy="15" r=".8" fill="white"/>
+              <path d="M12 7v3.5M10.5 24.5h7" stroke="white" stroke-width="2.2" stroke-linecap="round"/>
+              <circle cx="9.2" cy="13.2" r="1.1" fill="#ffbb5a"/>
+            </svg>
+          </div>
+          <div>
+            <div class="brand-copy"><span class="brand-name">iCSee</span><span class="brand-tag">Web</span></div>
+            <span class="brand-sub">ЛОКАЛЬНЫЙ ВИДЕОПЛЕЕР</span>
+          </div>
+        </div>
+
+        <div class="header-spacer"></div>
+
+        <div class="bridge-pill" id="bridgePill" data-state="checking" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span class="bridge-label" id="bridgeLabel">Проверка моста</span>
+          <span class="bridge-version" id="bridgeVersion"></span>
+          <button class="mini-icon" type="button" data-action="check-bridge" title="Проверить локальный мост" aria-label="Проверить локальный мост">
+            <svg class="icon"><use href="#i-refresh"/></svg>
+          </button>
+        </div>
+
+        <div class="header-actions">
+          <button class="icon-button" type="button" data-action="open-settings" title="Настройки" aria-label="Настройки">
+            <svg class="icon"><use href="#i-settings"/></svg>
+          </button>
+          <button class="btn btn-primary" type="button" data-action="add-camera">
+            <svg class="icon"><use href="#i-plus"/></svg>
+            <span class="btn-label">Добавить камеру</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="content">
+      <div class="viewbar" id="viewbar">
+        <div class="viewbar-left">
+          <div class="tabs" role="tablist" aria-label="Фильтр камер">
+            <button class="tab is-active" type="button" role="tab" data-action="filter" data-filter="all" aria-selected="true">
+              Все <span class="tab-count" id="countAll">0</span>
+            </button>
+            <button class="tab" type="button" role="tab" data-action="filter" data-filter="favorites" aria-selected="false">
+              Избранное <span class="tab-count" id="countFavorites">0</span>
+            </button>
+          </div>
+        </div>
+        <div class="viewbar-right">
+          <div class="grid-switch" role="group" aria-label="Сетка просмотра">
+            <button class="grid-btn" type="button" data-action="grid" data-grid="1" title="Одна камера" aria-label="Одна камера">
+              <svg class="icon"><use href="#i-grid-1"/></svg>
+            </button>
+            <button class="grid-btn is-active" type="button" data-action="grid" data-grid="4" title="Сетка 2 на 2" aria-label="Сетка 2 на 2">
+              <svg class="icon"><use href="#i-grid-4"/></svg>
+            </button>
+            <button class="grid-btn" type="button" data-action="grid" data-grid="9" title="Сетка 3 на 3" aria-label="Сетка 3 на 3">
+              <svg class="icon"><use href="#i-grid-9"/></svg>
+            </button>
+          </div>
+
+          <div class="volume-box">
+            <button class="icon-button" type="button" id="volumeButton" data-action="toggle-mute" title="Включить звук" aria-label="Включить звук">
+              <svg class="icon"><use id="volumeIconUse" href="#i-volume-x"/></svg>
+            </button>
+            <input class="volume-range" id="volumeRange" type="range" min="0" max="100" step="1" value="80" aria-label="Громкость">
+            <span class="volume-value" id="volumeLabel">80%</span>
+          </div>
+
+          <button class="icon-button" type="button" id="fullscreenButton" data-action="fullscreen" title="Полноэкранный режим" aria-label="Полноэкранный режим">
+            <svg class="icon"><use id="fullscreenIconUse" href="#i-maximize"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="bridge-banner hidden" id="bridgeBanner">
+        <div class="banner-icon" aria-hidden="true"><svg class="icon"><use href="#i-wifi-off"/></svg></div>
+        <div class="banner-copy">
+          <strong>Локальный мост не запущен</strong>
+          <span>Запустите iCSeeBridge.exe на этом ПК — страница подключится к нему автоматически.</span>
+        </div>
+        <div class="banner-actions">
+          <button class="btn btn-ghost btn-small" type="button" data-action="open-help">Как запустить</button>
+          <button class="btn btn-ghost btn-small" type="button" data-action="check-bridge">
+            <svg class="icon"><use href="#i-refresh"/></svg> Проверить
+          </button>
+        </div>
+      </div>
+
+      <div class="stage">
+        <section class="empty-card hidden" id="emptyState">
+          <div class="empty-visual" aria-hidden="true">
+            <div class="empty-orbit"></div>
+            <div class="empty-device"><svg class="icon"><use href="#i-cctv"/></svg></div>
+            <div class="empty-badge"><svg class="icon"><use href="#i-check"/></svg> Локально и безопасно</div>
+          </div>
+          <div class="empty-copy">
+            <span class="eyebrow">Локальный NVR в браузере</span>
+            <h1>Все камеры —<br>в одном окне</h1>
+            <p>Подключите iCSee / XMeye камеру по DVRIP или RTSP. Видео идёт напрямую через локальный мост на вашем ПК — без облака, аккаунтов и перекодирования.</p>
+            <div class="empty-actions">
+              <button class="btn btn-primary" type="button" data-action="add-camera">
+                <svg class="icon"><use href="#i-plus"/></svg> Добавить камеру
+              </button>
+              <button class="btn btn-ghost" type="button" data-action="open-help">
+                <svg class="icon"><use href="#i-server"/></svg> Настроить мост
+              </button>
+            </div>
+            <div class="feature-row">
+              <span class="feature-item"><svg class="icon"><use href="#i-crosshair"/></svg> WebRTC / MSE</span>
+              <span class="feature-item"><svg class="icon"><use href="#i-camera"/></svg> Скриншоты PNG</span>
+              <span class="feature-item"><svg class="icon"><use href="#i-record"/></svg> Запись видео</span>
+              <span class="feature-item"><svg class="icon"><use href="#i-lock"/></svg> Данные в IndexedDB</span>
+            </div>
+          </div>
+        </section>
+
+        <div class="empty-filter hidden" id="emptyFilter">
+          <div class="empty-filter-icon"><svg class="icon"><use href="#i-star"/></svg></div>
+          <h2>В избранном пока пусто</h2>
+          <p>Отметьте камеры звёздочкой, чтобы они всегда были под рукой.</p>
+          <button class="btn btn-ghost btn-small" type="button" data-action="filter" data-filter="all">Показать все камеры</button>
+        </div>
+
+        <div class="camera-grid" id="cameraGrid" data-grid="4" style="--cols:2"></div>
+      </div>
+
+      <div class="pager hidden" id="pager">
+        <button class="page-btn" type="button" data-action="page" data-page="-1" aria-label="Предыдущая страница"><svg class="icon"><use href="#i-chevron-left"/></svg></button>
+        <span class="page-label" id="pageLabel">1 / 1</span>
+        <button class="page-btn" type="button" data-action="page" data-page="1" aria-label="Следующая страница"><svg class="icon"><use href="#i-chevron-right"/></svg></button>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-left">
+        <svg class="icon"><use href="#i-shield"/></svg>
+        <span>Данные камер хранятся только в этом браузере</span>
+        <span class="sep"></span>
+        <span>Локальный мост 127.0.0.1</span>
+      </div>
+      <div class="footer-right">
+        <span class="footer-version">iCSee Web 1.0.0</span>
+      </div>
+    </footer>
+  </div>
+
+  <div class="modal-layer" id="cameraModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="cameraModalTitle">
+    <div class="modal-backdrop" data-close></div>
+    <form class="modal" id="cameraForm" novalidate>
+      <div class="modal-head">
+        <div>
+          <p class="modal-eyebrow">Камера</p>
+          <h2 id="cameraModalTitle">Добавить камеру</h2>
+          <p class="modal-sub">Параметры сохранятся только на этом устройстве.</p>
+        </div>
+        <button class="modal-close" type="button" data-close aria-label="Закрыть"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="camId" value="">
+        <div class="field">
+          <label class="input-label" for="camName">Название</label>
+          <input class="input" id="camName" type="text" maxlength="80" placeholder="Например, Въезд во двор" autocomplete="off">
+        </div>
+
+        <div class="form-section">
+          <span class="input-label">Протокол</span>
+          <div class="proto-picker" id="protocolPicker" role="group" aria-label="Протокол камеры">
+            <button class="choice is-active" type="button" data-protocol="dvrip">DVRIP<span>iCSee · XMeye</span></button>
+            <button class="choice" type="button" data-protocol="rtsp">RTSP<span>Стандартный поток</span></button>
+            <button class="choice" type="button" data-protocol="custom">Свой URL<span>Любой источник</span></button>
+          </div>
+          <input type="hidden" id="camProtocol" value="dvrip">
+        </div>
+
+        <div class="form-grid">
+          <div class="field" id="fieldHost">
+            <label class="input-label" for="camHost">IP-адрес или хост</label>
+            <input class="input" id="camHost" type="text" placeholder="IP-адрес камеры" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="field" id="fieldPort">
+            <label class="input-label" for="camPort">Порт</label>
+            <input class="input" id="camPort" type="number" min="1" max="65535" placeholder="34567" inputmode="numeric">
+          </div>
+          <div class="field" id="fieldUser">
+            <label class="input-label" for="camUser">Логин</label>
+            <input class="input" id="camUser" type="text" placeholder="Логин камеры" autocomplete="username" spellcheck="false">
+          </div>
+          <div class="field" id="fieldPass">
+            <label class="input-label" for="camPass">Пароль</label>
+            <div class="input-with-action">
+              <input class="input" id="camPass" type="password" placeholder="Пароль камеры" autocomplete="current-password">
+              <button class="field-action" type="button" data-action="toggle-password" aria-label="Показать пароль">
+                <svg class="icon" id="passwordEye"><use href="#i-eye"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="field span-2 hidden" id="fieldPath">
+            <label class="input-label" for="camPath">Путь RTSP или полный RTSP URL</label>
+            <input class="input" id="camPath" type="text" placeholder="/ /stream1 / h264Preview_01_main" autocomplete="off" spellcheck="false">
+            <p class="field-hint">Можно использовать <code>{stream}</code>, <code>{user}</code>, <code>{password}</code> и <code>{channel}</code>.</p>
+          </div>
+          <div class="field span-2 hidden" id="fieldUrl">
+            <label class="input-label" for="camUrl">Полный URL источника</label>
+            <input class="input" id="camUrl" type="text" placeholder="rtsp://... или dvrip://..." autocomplete="off" spellcheck="false">
+            <p class="field-hint">Поддерживаются плейсхолдеры <code>{user}</code>, <code>{password}</code>, <code>{stream}</code>, <code>{channel}</code>.</p>
+          </div>
+          <div class="field" id="fieldChannel">
+            <label class="input-label" for="camChannel">Канал</label>
+            <input class="input" id="camChannel" type="number" min="0" max="255" step="1" value="0" inputmode="numeric">
+          </div>
+          <div class="field">
+            <span class="input-label">Поток</span>
+            <div class="stream-picker" id="streamPicker" role="group" aria-label="Поток камеры">
+              <button class="choice is-active" type="button" data-stream="main">Основной</button>
+              <button class="choice" type="button" data-stream="sub">Дополнительный</button>
+            </div>
+            <input type="hidden" id="camStream" value="main">
+          </div>
+        </div>
+
+        <label class="switch-row" for="camFavorite">
+          <span class="switch-text">
+            <span class="switch-title">Добавить в избранное</span>
+            <span class="switch-hint">Быстрый доступ через фильтр «Избранное»</span>
+          </span>
+          <span class="switch"><input type="checkbox" id="camFavorite"><span class="switch-track"></span></span>
+        </label>
+
+        <div class="form-note">
+          <svg class="icon"><use href="#i-lock"/></svg>
+          <span>Логин и пароль сохраняются в IndexedDB браузера и передаются только локальному мосту <code>127.0.0.1</code>.</span>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-danger-ghost hidden" type="button" id="deleteCameraBtn">
+          <svg class="icon"><use href="#i-trash"/></svg> Удалить
+        </button>
+        <div class="spacer"></div>
+        <button class="btn btn-ghost" type="button" data-close>Отмена</button>
+        <button class="btn btn-primary" type="submit">Сохранить</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="modal-layer" id="settingsModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal-backdrop" data-close></div>
+    <form class="modal" id="settingsForm">
+      <div class="modal-head">
+        <div>
+          <p class="modal-eyebrow">Настройки</p>
+          <h2 id="settingsTitle">Локальный мост и данные</h2>
+          <p class="modal-sub">Всё хранится в IndexedDB этого браузера.</p>
+        </div>
+        <button class="modal-close" type="button" data-close aria-label="Закрыть"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="modal-body">
+        <section class="settings-section">
+          <h3>Адрес моста</h3>
+          <p>Лаунчер поднимает HTTP API go2rtc на этом ПК. Обычно менять не нужно.</p>
+          <div class="bridge-input-row">
+            <input class="input" id="bridgeUrl" type="url" inputmode="url" placeholder="http://127.0.0.1:1984" spellcheck="false" autocomplete="off">
+            <button class="btn btn-ghost" type="button" id="testBridgeBtn">
+              <svg class="icon"><use href="#i-refresh"/></svg> Проверить
+            </button>
+          </div>
+          <div class="inline-test" id="bridgeTestResult"></div>
+        </section>
+
+        <section class="settings-section">
+          <h3>Резервная копия</h3>
+          <p>JSON-файл содержит названия, адреса и пароли камер. Храните его в надёжном месте.</p>
+          <div class="data-action-row">
+            <div class="data-copy"><strong>Экспорт камер</strong><span>Скачать список в JSON</span></div>
+            <button class="btn btn-ghost" type="button" data-action="export-cameras"><svg class="icon"><use href="#i-download"/></svg> Экспорт</button>
+          </div>
+          <div class="data-action-row">
+            <div class="data-copy"><strong>Импорт камер</strong><span>Заменить текущий список</span></div>
+            <button class="btn btn-ghost" type="button" data-action="import-cameras"><svg class="icon"><use href="#i-upload"/></svg> Импорт</button>
+            <input type="file" id="importFile" accept="application/json,.json" class="hidden">
+          </div>
+        </section>
+
+        <div class="security-note">
+          <svg class="icon"><use href="#i-lock"/></svg>
+          <span>Данные не отправляются на сервер. Учтите, что IndexedDB не шифрует содержимое профиля браузера автоматически.</span>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <div class="spacer"></div>
+        <button class="btn btn-ghost" type="button" data-close>Отмена</button>
+        <button class="btn btn-primary" type="submit">Сохранить</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="modal-layer" id="helpModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <p class="modal-eyebrow">iCSee Bridge</p>
+          <h2 id="helpTitle">Как запустить локальный мост</h2>
+          <p class="modal-sub">Отдельный лёгкий .exe для Windows запускает go2rtc в фоне.</p>
+        </div>
+        <button class="modal-close" type="button" data-close aria-label="Закрыть"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="modal-body">
+        <ol class="steps">
+          <li class="step"><span class="step-num">1</span><p>Скачайте архив <strong>iCSeeBridge-win64.zip</strong> со страницы релизов.</p></li>
+          <li class="step"><span class="step-num">2</span><p>Распакуйте его в постоянную папку и запустите <code>iCSeeBridge.exe</code>. Консольное окно не появится.</p></li>
+          <li class="step"><span class="step-num">3</span><p>Иконка приложения появится в системном трее. Браузер может запросить доступ к локальной сети — разрешите его.</p></li>
+        </ol>
+        <div class="help-status" id="helpStatus">
+          <div class="help-status-left"><span class="status-dot" id="helpStatusDot"></span><span id="helpStatusText">Проверка моста…</span></div>
+          <button class="btn btn-ghost btn-small" type="button" data-action="check-bridge">Проверить</button>
+        </div>
+        <div class="help-download">
+          <a class="btn btn-primary" id="downloadBridgeLink" href="https://github.com/FREDYtv/icseeweb/releases/latest" target="_blank" rel="noopener">
+            <svg class="icon"><use href="#i-download"/></svg> Скачать для Windows
+          </a>
+          <button class="btn btn-ghost" type="button" data-action="open-settings">
+            <svg class="icon"><use href="#i-settings"/></svg> Адрес моста
+          </button>
+        </div>
+        <p class="help-footer-note">Мост слушает только <code>127.0.0.1:1984</code>. Видео и учётные данные камер не уходят в интернет. Для работы нужен Windows 10/11 x64; go2rtc работает в режиме on-demand.</p>
+      </div>
+      <div class="modal-foot">
+        <div class="spacer"></div>
+        <button class="btn btn-ghost" type="button" data-close>Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-layer is-stacked" id="confirmModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal modal-sm">
+      <div class="modal-head">
+        <div>
+          <p class="modal-eyebrow">Подтверждение</p>
+          <h2 id="confirmTitle">Удалить камеру?</h2>
+          <p class="modal-sub" id="confirmText">Камера будет удалена из этого браузера.</p>
+        </div>
+        <button class="modal-close" type="button" data-close aria-label="Закрыть"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="modal-foot" style="border-top:0; padding-top:4px;">
+        <div class="spacer"></div>
+        <button class="btn btn-ghost" type="button" id="confirmCancel">Отмена</button>
+        <button class="btn btn-danger" type="button" id="confirmOk">Удалить</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
+
+  <script>
+    'use strict';
+
+    const APP_VERSION = '1.0.0';
+    const REPO_URL = 'https://github.com/FREDYtv/icseeweb';
+    const RELEASES_URL = REPO_URL + '/releases/latest';
+    const DB_NAME = 'icseeweb';
+    const DB_VERSION = 1;
+    const DEFAULT_BRIDGE = 'http://127.0.0.1:1984';
+    const DEFAULT_SETTINGS = {
+      bridge: DEFAULT_BRIDGE,
+      grid: 4,
+      filter: 'all',
+      volume: 0.8,
+      muted: true
+    };
+    const PROTOCOLS = ['dvrip', 'rtsp', 'custom'];
+    const MSE_CODECS = [
+      'avc1.640029',
+      'avc1.64002A',
+      'avc1.640033',
+      'hvc1.1.6.L153.B0',
+      'mp4a.40.2',
+      'mp4a.40.5',
+      'flac',
+      'opus'
+    ];
+    const isSecure = window.isSecureContext || location.protocol === 'file:';
+    if (!isSecure) {
+      // The app still works locally; this only keeps a note for mixed-content cases.
+      document.documentElement.dataset.insecure = 'true';
+    }
+
+    const $ = (selector, root = document) => root.querySelector(selector);
+    const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+    const icon = (name, cls = 'icon') => `<svg class="${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+    const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+
+    function escapeHTML(value) {
+      return String(value ?? '').replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[ch]));
+    }
+
+    function newId() {
+      if (window.crypto && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+      return 'cam-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 9);
+    }
+
+    function sanitizeFilename(value) {
+      return String(value || 'camera')
+        .replace(/[\\/:*?"<>|]+/g, '-')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 70) || 'camera';
+    }
+
+    function formatClock(totalSeconds) {
+      const s = Math.max(0, Math.floor(totalSeconds));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const sec = String(s % 60).padStart(2, '0');
+      return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${String(m).padStart(2, '0')}:${sec}`;
+    }
+
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      link.style.display = 'none';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    }
+
+    const state = {
+      cameras: [],
+      settings: { ...DEFAULT_SETTINGS },
+      bridge: { online: false, checked: false, checking: false, version: '', error: '' },
+      players: new Map(),
+      page: 0,
+      audioUnlocked: false,
+      dbReady: false,
+      initialized: false,
+      bridgeCheckPromise: null
+    };
+
+    let db = null;
+    let saveSettingsTimer = 0;
+    let bridgePollTimer = 0;
+    let posterPollTimer = 0;
+    const openLayers = [];
+    let confirmResolver = null;
+    let formProtocol = 'dvrip';
+    let formStream = 'main';
+
+    const els = {};
+
+    function cacheElements() {
+      els.app = $('#app');
+      els.cameraGrid = $('#cameraGrid');
+      els.emptyState = $('#emptyState');
+      els.emptyFilter = $('#emptyFilter');
+      els.pager = $('#pager');
+      els.pageLabel = $('#pageLabel');
+      els.countAll = $('#countAll');
+      els.countFavorites = $('#countFavorites');
+      els.bridgePill = $('#bridgePill');
+      els.bridgeLabel = $('#bridgeLabel');
+      els.bridgeVersion = $('#bridgeVersion');
+      els.bridgeBanner = $('#bridgeBanner');
+      els.volumeButton = $('#volumeButton');
+      els.volumeIconUse = $('#volumeIconUse');
+      els.volumeRange = $('#volumeRange');
+      els.volumeLabel = $('#volumeLabel');
+      els.fullscreenButton = $('#fullscreenButton');
+      els.fullscreenIconUse = $('#fullscreenIconUse');
+      els.cameraModal = $('#cameraModal');
+      els.cameraModalTitle = $('#cameraModalTitle');
+      els.cameraForm = $('#cameraForm');
+      els.camId = $('#camId');
+      els.camName = $('#camName');
+      els.camProtocol = $('#camProtocol');
+      els.camHost = $('#camHost');
+      els.camPort = $('#camPort');
+      els.camUser = $('#camUser');
+      els.camPass = $('#camPass');
+      els.camPath = $('#camPath');
+      els.camUrl = $('#camUrl');
+      els.camChannel = $('#camChannel');
+      els.camStream = $('#camStream');
+      els.camFavorite = $('#camFavorite');
+      els.fieldHost = $('#fieldHost');
+      els.fieldPort = $('#fieldPort');
+      els.fieldPath = $('#fieldPath');
+      els.fieldUrl = $('#fieldUrl');
+      els.fieldChannel = $('#fieldChannel');
+      els.protocolPicker = $('#protocolPicker');
+      els.streamPicker = $('#streamPicker');
+      els.deleteCameraBtn = $('#deleteCameraBtn');
+      els.passwordEye = $('#passwordEye');
+      els.settingsModal = $('#settingsModal');
+      els.settingsForm = $('#settingsForm');
+      els.bridgeUrl = $('#bridgeUrl');
+      els.bridgeTestResult = $('#bridgeTestResult');
+      els.testBridgeBtn = $('#testBridgeBtn');
+      els.importFile = $('#importFile');
+      els.helpModal = $('#helpModal');
+      els.helpStatusDot = $('#helpStatusDot');
+      els.helpStatusText = $('#helpStatusText');
+      els.downloadBridgeLink = $('#downloadBridgeLink');
+      els.confirmModal = $('#confirmModal');
+      els.confirmTitle = $('#confirmTitle');
+      els.confirmText = $('#confirmText');
+      els.confirmOk = $('#confirmOk');
+      els.confirmCancel = $('#confirmCancel');
+      els.toastStack = $('#toastStack');
+    }
+
+    /* ---------- IndexedDB ---------- */
+
+    function openDatabase() {
+      return new Promise((resolve, reject) => {
+        if (!window.indexedDB) {
+          reject(new Error('IndexedDB is not available'));
+          return;
+        }
+        const request = indexedDB.open(DB_NAME, DB_VERSION);
+        request.onupgradeneeded = () => {
+          const database = request.result;
+          if (!database.objectStoreNames.contains('cameras')) {
+            const store = database.createObjectStore('cameras', { keyPath: 'id' });
+            store.createIndex('favorite', 'favorite');
+          }
+          if (!database.objectStoreNames.contains('settings')) {
+            database.createObjectStore('settings', { keyPath: 'key' });
+          }
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error || new Error('IndexedDB open failed'));
+        request.onblocked = () => reject(new Error('IndexedDB blocked'));
+      });
+    }
+
+    function idbRequest(request) {
+      return new Promise((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error || new Error('IndexedDB request failed'));
+      });
+    }
+
+    async function dbGetAllCameras() {
+      const tx = db.transaction('cameras', 'readonly');
+      return idbRequest(tx.objectStore('cameras').getAll());
+    }
+
+    async function dbPutCamera(camera) {
+      const tx = db.transaction('cameras', 'readwrite');
+      await idbRequest(tx.objectStore('cameras').put(camera));
+    }
+
+    async function dbDeleteCamera(id) {
+      const tx = db.transaction('cameras', 'readwrite');
+      await idbRequest(tx.objectStore('cameras').delete(id));
+    }
+
+    async function dbReplaceCameras(cameras) {
+      const tx = db.transaction('cameras', 'readwrite');
+      const store = tx.objectStore('cameras');
+      store.clear();
+      cameras.forEach(camera => store.put(camera));
+      await new Promise((resolve, reject) => {
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error || new Error('IndexedDB transaction failed'));
+        tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
+      });
+    }
+
+    async function dbGetSettings() {
+      const tx = db.transaction('settings', 'readonly');
+      const record = await idbRequest(tx.objectStore('settings').get('app'));
+      return record && record.value ? record.value : null;
+    }
+
+    async function dbPutSettings(settings) {
+      const tx = db.transaction('settings', 'readwrite');
+      await idbRequest(tx.objectStore('settings').put({ key: 'app', value: settings }));
+    }
+
+    function persistSettingsSoon() {
+      clearTimeout(saveSettingsTimer);
+      saveSettingsTimer = setTimeout(() => {
+        if (!state.dbReady) return;
+        dbPutSettings(state.settings).catch(() => {
+          showToast('Не удалось сохранить настройки', 'error');
+        });
+      }, 220);
+    }
+
+    /* ---------- Normalisation ---------- */
+
+    function normalizeBridgeUrl(raw) {
+      let value = String(raw || '').trim();
+      if (!value) return DEFAULT_BRIDGE;
+      if (!/^https?:\/\//i.test(value)) value = 'http://' + value;
+      try {
+        const parsed = new URL(value);
+        if (!['http:', 'https:'].includes(parsed.protocol)) return null;
+        if (parsed.username || parsed.password) return null;
+        const path = parsed.pathname.replace(/\/+$/, '');
+        return parsed.origin + path;
+      } catch {
+        return null;
+      }
+    }
+
+    function normalizeSettings(raw) {
+      const source = raw && typeof raw === 'object' ? raw : {};
+      const grid = [1, 4, 9].includes(Number(source.grid)) ? Number(source.grid) : DEFAULT_SETTINGS.grid;
+      const filter = source.filter === 'favorites' ? 'favorites' : 'all';
+      const bridge = normalizeBridgeUrl(source.bridge) || DEFAULT_BRIDGE;
+      const volumeNumber = Number(source.volume);
+      const volume = Number.isFinite(volumeNumber) ? clamp(volumeNumber, 0, 1) : DEFAULT_SETTINGS.volume;
+      const muted = typeof source.muted === 'boolean' ? source.muted : DEFAULT_SETTINGS.muted;
+      return { bridge, grid, filter, volume, muted };
+    }
+
+    function cleanHost(value) {
+      return String(value || '')
+        .trim()
+        .replace(/^https?:\/\//i, '')
+        .replace(/\/.*$/, '')
+        .slice(0, 255);
+    }
+
+    function normalizeCamera(raw, fallbackIndex = 0) {
+      if (!raw || typeof raw !== 'object') return null;
+      const protocol = PROTOCOLS.includes(raw.protocol) ? raw.protocol : 'dvrip';
+      let id = typeof raw.id === 'string' ? raw.id : '';
+      if (!/^[A-Za-z0-9_-]{1,80}$/.test(id)) id = newId();
+      const name = String(raw.name || `Камера ${fallbackIndex + 1}`).trim().slice(0, 80) || `Камера ${fallbackIndex + 1}`;
+      const host = cleanHost(raw.host);
+      const defaultPort = protocol === 'rtsp' ? 554 : 34567;
+      const parsedPort = Number.parseInt(raw.port, 10);
+      const port = Number.isFinite(parsedPort) ? clamp(parsedPort, 1, 65535) : defaultPort;
+      const channelNumber = Number.parseInt(raw.channel, 10);
+      const channel = Number.isFinite(channelNumber) ? clamp(channelNumber, 0, 255) : 0;
+      const stream = raw.stream === 'sub' ? 'sub' : 'main';
+      const favorite = Boolean(raw.favorite);
+      const createdAt = Number.isFinite(Number(raw.createdAt)) ? Number(raw.createdAt) : Date.now() + fallbackIndex;
+      return {
+        id,
+        name,
+        protocol,
+        host,
+        port,
+        username: String(raw.username || '').slice(0, 160),
+        password: String(raw.password || '').slice(0, 320),
+        path: String(raw.path || '').slice(0, 2048),
+        url: String(raw.url || raw.fullUrl || '').slice(0, 2048),
+        channel,
+        stream,
+        favorite,
+        createdAt
+      };
+    }
+
+    function uniqueCameras(cameras) {
+      const seen = new Set();
+      return cameras.filter(camera => {
+        let id = camera.id;
+        while (seen.has(id)) id = newId();
+        camera.id = id;
+        seen.add(id);
+        return true;
+      });
+    }
+
+    /* ---------- Toasts and modals ---------- */
+
+    function showToast(message, type = 'success', timeout = 3800) {
+      if (!els.toastStack) return;
+      const toast = document.createElement('div');
+      toast.className = 'toast ' + (type === 'error' ? 'is-error' : type === 'info' ? 'is-info' : '');
+      const iconName = type === 'error' ? 'alert' : type === 'info' ? 'help' : 'check';
+      toast.innerHTML = `<span class="toast-icon">${icon(iconName)}</span><div>${escapeHTML(message)}</div>`;
+      els.toastStack.appendChild(toast);
+      while (els.toastStack.children.length > 4) els.toastStack.firstElementChild.remove();
+      setTimeout(() => {
+        toast.classList.add('is-leaving');
+        setTimeout(() => toast.remove(), 220);
+      }, timeout);
+    }
+
+    function openLayer(layer) {
+      if (!layer || layer.classList.contains('is-open')) return;
+      layer.classList.add('is-open');
+      layer.setAttribute('aria-hidden', 'false');
+      openLayers.push(layer);
+      document.body.classList.add('modal-open');
+      setTimeout(() => {
+        const focusable = layer.querySelector('input:not([type="hidden"]), button, select, textarea');
+        if (focusable) focusable.focus({ preventScroll: true });
+      }, 70);
+    }
+
+    function closeLayer(layer) {
+      if (!layer) return;
+      layer.classList.remove('is-open');
+      layer.setAttribute('aria-hidden', 'true');
+      const index = openLayers.indexOf(layer);
+      if (index >= 0) openLayers.splice(index, 1);
+      if (layer === els.confirmModal && confirmResolver) {
+        const resolver = confirmResolver;
+        confirmResolver = null;
+        resolver(false);
+      }
+      if (!openLayers.length) document.body.classList.remove('modal-open');
+    }
+
+    function closeAllLayers() {
+      [...openLayers].forEach(closeLayer);
+    }
+
+    function askConfirm({ title, text, okLabel = 'Удалить', danger = true }) {
+      els.confirmTitle.textContent = title;
+      els.confirmText.textContent = text;
+      els.confirmOk.textContent = okLabel;
+      els.confirmOk.className = 'btn ' + (danger ? 'btn-danger' : 'btn-primary');
+      openLayer(els.confirmModal);
+      return new Promise(resolve => {
+        confirmResolver = resolve;
+      });
+    }
+
+    function resolveConfirm(value) {
+      if (!confirmResolver) {
+        closeLayer(els.confirmModal);
+        return;
+      }
+      const resolver = confirmResolver;
+      confirmResolver = null;
+      closeLayer(els.confirmModal);
+      resolver(value);
+    }
+
+    /* ---------- Bridge API ---------- */
+
+    function bridgeBase() {
+      return state.settings.bridge.replace(/\/+$/, '');
+    }
+
+    function apiUrl(pathname) {
+      return bridgeBase() + (pathname.startsWith('/') ? pathname : '/' + pathname);
+    }
+
+    function wsUrl(pathname) {
+      return bridgeBase().replace(/^http/i, 'ws') + pathname;
+    }
+
+    async function fetchWithTimeout(url, options = {}, timeout = 5000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeout);
+      try {
+        return await fetch(url, { cache: 'no-store', ...options, signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    async function probeBridge(base) {
+      const clean = String(base || '').replace(/\/+$/, '');
+      const response = await fetchWithTimeout(clean + '/api', { headers: { Accept: 'application/json' } }, 4500);
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const data = await response.json();
+      return {
+        version: String(data.version || ''),
+        revision: String(data.revision || ''),
+        host: String(data.host || '')
+      };
+    }
+
+    async function checkBridge(options = {}) {
+      if (state.bridgeCheckPromise) return state.bridgeCheckPromise;
+      const wasOnline = state.bridge.online;
+      state.bridge.checking = true;
+      updateBridgeUI();
+      const promise = (async () => {
+        try {
+          const info = await probeBridge(state.settings.bridge);
+          state.bridge.online = true;
+          state.bridge.checked = true;
+          state.bridge.version = info.version;
+          state.bridge.error = '';
+        } catch (error) {
+          state.bridge.online = false;
+          state.bridge.checked = true;
+          state.bridge.version = '';
+          state.bridge.error = error && error.name === 'AbortError' ? 'timeout' : 'unreachable';
+        } finally {
+          state.bridge.checking = false;
+          state.bridgeCheckPromise = null;
+          updateBridgeUI();
+          updateHelpStatus();
+          for (const player of state.players.values()) player.onBridgeState();
+          if (options.notify) {
+            if (state.bridge.online) {
+              showToast(`Мост подключён${state.bridge.version ? ' · go2rtc ' + state.bridge.version : ''}`, 'success');
+            } else {
+              showToast('Мост не отвечает. Проверьте, что iCSeeBridge.exe запущен', 'error', 5000);
+            }
+          }
+          if (!wasOnline && state.bridge.online) {
+            for (const player of state.players.values()) player.refreshPosterIfIdle();
+          }
+        }
+      })();
+      state.bridgeCheckPromise = promise;
+      return promise;
+    }
+
+    function updateBridgeUI() {
+      const bridge = state.bridge;
+      let pillState = 'checking';
+      let label = 'Проверка моста';
+      if (!bridge.checking) {
+        pillState = bridge.online ? 'online' : 'offline';
+        label = bridge.online ? 'Мост подключён' : 'Мост не запущен';
+      }
+      els.bridgePill.dataset.state = pillState;
+      els.bridgeLabel.textContent = label;
+      els.bridgeVersion.textContent = bridge.online && bridge.version ? 'v' + bridge.version : '';
+      const showBanner = bridge.checked && !bridge.online && !bridge.checking;
+      els.bridgeBanner.classList.toggle('hidden', !showBanner);
+      updateHelpStatus();
+    }
+
+    function updateHelpStatus() {
+      if (!els.helpStatusDot) return;
+      const bridge = state.bridge;
+      els.helpStatusDot.style.background = bridge.checking ? 'var(--accent)' : bridge.online ? 'var(--green)' : 'var(--amber)';
+      els.helpStatusDot.style.boxShadow = bridge.online ? '0 0 10px rgba(61,220,151,.5)' : 'none';
+      els.helpStatusText.textContent = bridge.checking
+        ? 'Проверка моста…'
+        : bridge.online
+          ? `Мост подключён${bridge.version ? ' · go2rtc ' + bridge.version : ''}`
+          : 'Мост не отвечает';
+    }
+
+    async function registerStream(camera) {
+      const subtype = camera.stream === 'sub' ? 1 : 0;
+      const name = `icseeweb_${camera.id.replace(/[^A-Za-z0-9_-]/g, '')}_${subtype}`;
+      const source = buildSourceUrl(camera, subtype);
+      if (!source) throw new Error('empty source');
+      const params = new URLSearchParams();
+      params.set('name', name);
+      params.append('src', source);
+      const response = await fetchWithTimeout(apiUrl('/api/streams?' + params.toString()), { method: 'PUT' }, 7000);
+      if (!response.ok) throw new Error('bridge rejected stream');
+      return { name, subtype, source };
+    }
+
+    function buildSourceUrl(camera, subtype) {
+      const userRaw = String(camera.username || '');
+      const passRaw = String(camera.password || '');
+      const userEncoded = encodeURIComponent(userRaw);
+      const passEncoded = encodeURIComponent(passRaw);
+      const channel = Number.isFinite(Number(camera.channel)) ? Number(camera.channel) : 0;
+      const substitute = value => String(value || '')
+        .replace(/\{user\}/g, userEncoded)
+        .replace(/\{password\}/g, passEncoded)
+        .replace(/\{stream\}/g, String(subtype))
+        .replace(/\{channel\}/g, String(channel));
+      const host = cleanHost(camera.host);
+      const hostWithPort = (() => {
+        if (!host) return '';
+        const formattedHost = host.includes(':') && !host.startsWith('[') ? `[${host}]` : host;
+        return `${formattedHost}:${camera.port}`;
+      })();
+      const auth = userRaw ? `${userEncoded}:${passEncoded}@` : '';
+
+      if (camera.protocol === 'custom') {
+        return substitute(camera.url).trim();
+      }
+
+      if (!host) return '';
+
+      if (camera.protocol === 'dvrip') {
+        return `dvrip://${auth}${hostWithPort}?channel=${encodeURIComponent(channel)}&subtype=${subtype}`;
+      }
+
+      if (camera.protocol === 'rtsp') {
+        const rawPath = String(camera.path || '').trim();
+        if (/^rtsp:\/\//i.test(rawPath)) return substitute(rawPath);
+        const suffix = substitute(rawPath || '/');
+        const normalisedSuffix = suffix.startsWith('/') || suffix.startsWith('?') ? suffix : '/' + suffix;
+        return `rtsp://${auth}${hostWithPort}${normalisedSuffix}`;
+      }
+
+      return '';
+    }
+
+    async function unregisterCameraStreams(camera) {
+      if (!state.bridge.online) return;
+      for (const subtype of [0, 1]) {
+        const name = `icseeweb_${camera.id.replace(/[^A-Za-z0-9_-]/g, '')}_${subtype}`;
+        fetchWithTimeout(apiUrl('/api/streams?src=' + encodeURIComponent(name)), { method: 'DELETE' }, 2500).catch(() => {});
+      }
+    }
+
+    /* ---------- Rendering ---------- */
+
+    function filteredCameras() {
+      if (state.settings.filter === 'favorites') return state.cameras.filter(camera => camera.favorite);
+      return state.cameras;
+    }
+
+    function gridColumns(mode) {
+      if (mode === 1) return 1;
+      if (mode === 9) return 3;
+      return 2;
+    }
+
+    function protocolLabel(protocol) {
+      return protocol === 'dvrip' ? 'DVRIP' : protocol === 'rtsp' ? 'RTSP' : 'URL';
+    }
+
+    function renderTabs() {
+      const favorites = state.cameras.filter(camera => camera.favorite).length;
+      els.countAll.textContent = String(state.cameras.length);
+      els.countFavorites.textContent = String(favorites);
+      $$('.tab').forEach(tab => {
+        const active = tab.dataset.filter === state.settings.filter;
+        tab.classList.toggle('is-active', active);
+        tab.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+      $$('.grid-btn').forEach(button => {
+        button.classList.toggle('is-active', Number(button.dataset.grid) === state.settings.grid);
+      });
+    }
+
+    function renderAll() {
+      renderTabs();
+      updateVolumeUI();
+      updateBridgeUI();
+      renderGrid();
+    }
+
+    function renderGrid() {
+      for (const player of state.players.values()) player.destroy();
+      state.players.clear();
+
+      const all = filteredCameras();
+      const cells = state.settings.grid;
+      const pages = Math.max(1, Math.ceil(all.length / cells));
+      state.page = clamp(state.page, 0, pages - 1);
+      const start = state.page * cells;
+      const pageCameras = all.slice(start, start + cells);
+
+      els.emptyState.classList.toggle('hidden', state.cameras.length !== 0);
+      const favoritesEmpty = state.cameras.length > 0 && all.length === 0;
+      els.emptyFilter.classList.toggle('hidden', !favoritesEmpty);
+      els.cameraGrid.classList.toggle('hidden', pageCameras.length === 0);
+      els.cameraGrid.dataset.grid = String(cells);
+      els.cameraGrid.style.setProperty('--cols', String(gridColumns(cells)));
+
+      if (pageCameras.length === 0) {
+        els.cameraGrid.innerHTML = '';
+        els.pager.classList.add('hidden');
+        return;
+      }
+
+      const fragments = pageCameras.map((camera, index) => cardMarkup(camera, index)).join('');
+      const emptyCount = Math.max(0, cells - pageCameras.length);
+      let empties = '';
+      for (let i = 0; i < emptyCount; i += 1) {
+        empties += `<button class="empty-tile" type="button" data-action="add-camera" aria-label="Добавить камеру">
+          <span class="empty-plus">${icon('plus')}</span>
+          <span>Свободный слот</span>
+        </button>`;
+      }
+      els.cameraGrid.innerHTML = fragments + empties;
+
+      pageCameras.forEach(camera => {
+        const card = els.cameraGrid.querySelector(`[data-camera-id="${cssEscape(camera.id)}"]`);
+        if (!card) return;
+        const player = new CameraPlayer(card, camera);
+        state.players.set(camera.id, player);
+        player.startIfReady();
+      });
+
+      const showPager = pages > 1;
+      els.pager.classList.toggle('hidden', !showPager);
+      if (showPager) {
+        els.pageLabel.textContent = `${state.page + 1} / ${pages}`;
+        const prev = els.pager.querySelector('[data-page="-1"]');
+        const next = els.pager.querySelector('[data-page="1"]');
+        if (prev) prev.disabled = state.page === 0;
+        if (next) next.disabled = state.page >= pages - 1;
+      }
+    }
+
+    function cssEscape(value) {
+      if (window.CSS && typeof CSS.escape === 'function') return CSS.escape(value);
+      return String(value).replace(/["\\]/g, '\\$&');
+    }
+
+    function cardMarkup(camera, index) {
+      const initialStatus = state.bridge.checking
+        ? 'Проверка моста'
+        : state.bridge.online
+          ? 'Подключение'
+          : 'Мост не запущен';
+      const initialKind = state.bridge.checking ? 'connecting' : state.bridge.online ? 'connecting' : 'offline';
+      const placeholder = state.bridge.online ? 'Подключение к камере' : state.bridge.checking ? 'Проверка моста' : 'Локальный мост выключен';
+      const favoritesClass = camera.favorite ? ' is-favorite' : '';
+      return `<article class="camera-card" data-camera-id="${escapeHTML(camera.id)}" data-status="${initialKind}" style="animation-delay:${Math.min(index, 8) * 35}ms">
+        <div class="video-shell">
+          <img class="poster" alt="" draggable="false">
+          <video playsinline autoplay muted preload="auto" disablepictureinpicture></video>
+          <div class="video-placeholder">
+            ${icon('cctv')}
+            <span class="js-placeholder-text">${placeholder}</span>
+          </div>
+          <div class="tile-top">
+            <div class="tile-top-left">
+              <span class="chip chip-live js-live-chip hidden"><span class="rec-dot"></span>Live</span>
+              <span class="chip chip-mode js-mode-chip hidden">WebRTC</span>
+            </div>
+            <div class="tile-top-actions">
+              <button class="glass-btn" type="button" data-action="tile-expand" title="Развернуть камеру" aria-label="Развернуть камеру">${icon('expand')}</button>
+            </div>
+          </div>
+          <div class="rec-timer js-rec-timer hidden"><span class="rec-dot"></span><span class="js-rec-time">00:00</span></div>
+          <div class="zoom-controls hidden">
+            <button type="button" data-action="zoom-out" title="Уменьшить" aria-label="Уменьшить">${icon('minus')}</button>
+            <button type="button" class="zoom-value js-zoom-value" data-action="zoom-reset" title="Сбросить зум">100%</button>
+            <button type="button" data-action="zoom-in" title="Увеличить" aria-label="Увеличить">${icon('plus')}</button>
+          </div>
+          <div class="stream-error js-error-overlay hidden">
+            ${icon('alert')}
+            <p class="js-error-text">Не удалось открыть поток</p>
+            <button class="btn btn-ghost" type="button" data-action="retry-player">Повторить</button>
+          </div>
+        </div>
+        <div class="card-info">
+          <div class="card-meta">
+            <div class="card-title-row">
+              <h3 class="camera-name" title="${escapeHTML(camera.name)}">${escapeHTML(camera.name)}</h3>
+              <button class="fav-btn${favoritesClass}" type="button" data-action="tile-favorite" title="${camera.favorite ? 'Убрать из избранного' : 'В избранное'}" aria-label="${camera.favorite ? 'Убрать из избранного' : 'В избранное'}">${icon('star')}</button>
+            </div>
+            <div class="card-sub">
+              <span class="card-status-dot"></span>
+              <span class="status-text js-status">${escapeHTML(initialStatus)}</span>
+              <span class="meta-sep"></span>
+              <span>${protocolLabel(camera.protocol)} · ${camera.stream === 'sub' ? 'Доп.' : 'Осн.'}</span>
+            </div>
+          </div>
+          <div class="card-actions">
+            <button class="tile-btn js-mute-button" type="button" data-action="tile-mute" title="Звук камеры" aria-label="Звук камеры">${icon('volume-x')}</button>
+            <button class="tile-btn" type="button" data-action="tile-snapshot" title="Скриншот PNG" aria-label="Скриншот PNG">${icon('camera')}</button>
+            <button class="tile-btn js-record-button" type="button" data-action="tile-record" title="Начать запись" aria-label="Начать запись">${icon('record')}</button>
+            <button class="tile-btn" type="button" data-action="tile-edit" title="Изменить камеру" aria-label="Изменить камеру">${icon('pencil')}</button>
+          </div>
+        </div>
+      </article>`;
+    }
+
+    /* ---------- Camera player ---------- */
+
+    function mseCodecString() {
+      if (!window.MediaSource || typeof MediaSource.isTypeSupported !== 'function') return '';
+      return MSE_CODECS.filter(codec => {
+        try {
+          return MediaSource.isTypeSupported(`video/mp4; codecs="${codec}"`);
+        } catch {
+          return false;
+        }
+      }).join(',');
+    }
+
+    class CameraPlayer {
+      constructor(card, camera) {
+        this.root = card;
+        this.camera = camera;
+        this.video = $('video', card);
+        this.poster = $('.poster', card);
+        this.shell = $('.video-shell', card);
+        this.statusEl = $('.js-status', card);
+        this.modeChip = $('.js-mode-chip', card);
+        this.liveChip = $('.js-live-chip', card);
+        this.zoomControls = $('.zoom-controls', card);
+        this.zoomLabel = $('.js-zoom-value', card);
+        this.errorOverlay = $('.js-error-overlay', card);
+        this.errorText = $('.js-error-text', card);
+        this.placeholderText = $('.js-placeholder-text', card);
+        this.muteButton = $('.js-mute-button', card);
+        this.recordButton = $('.js-record-button', card);
+        this.recTimer = $('.js-rec-timer', card);
+        this.recTime = $('.js-rec-time', card);
+
+        this.streamName = '';
+        this.mode = '';
+        this.started = false;
+        this.destroyed = false;
+        this.isLive = false;
+        this.gen = 0;
+        this.ws = null;
+        this.pc = null;
+        this.ms = null;
+        this.sb = null;
+        this.objectUrl = '';
+        this.mseQueue = [];
+        this.mseQueueBytes = 0;
+        this.mseReady = false;
+        this.mseRequested = false;
+        this.mseFirstFrameTimer = 0;
+        this.webrtcTimer = 0;
+        this.remoteCandidates = [];
+        this.retryTimer = 0;
+        this.posterTimer = 0;
+        this.reconnectTimer = 0;
+        this.zoom = 1;
+        this.panX = 0;
+        this.panY = 0;
+        this.dragging = false;
+        this.dragStart = null;
+        this.localMuted = false;
+        this.rec = null;
+
+        this.bindMedia();
+        this.bindZoom();
+        this.syncAudio();
+      }
+
+      bindMedia() {
+        this.video.addEventListener('playing', () => {
+          if (this.mode === 'mse' && this.video.videoWidth > 0) this.markLive('MSE');
+        });
+        this.video.addEventListener('loadeddata', () => {
+          if (this.mode === 'mse' && this.video.videoWidth > 0) this.markLive('MSE');
+        });
+        this.video.addEventListener('error', () => {
+          if (this.mode === 'mse' && this.started && !this.destroyed && !this.isLive) {
+            this.failMSE('Видеопоток MSE не декодируется');
+          }
+        });
+      }
+
+      bindZoom() {
+        this.shell.addEventListener('wheel', event => {
+          if (!this.isLive) return;
+          event.preventDefault();
+          this.setZoom(this.zoom + (event.deltaY < 0 ? 0.25 : -0.25));
+        }, { passive: false });
+
+        this.shell.addEventListener('pointerdown', event => {
+          if (!this.isLive || this.zoom <= 1) return;
+          if (event.target.closest('button')) return;
+          this.dragging = true;
+          this.shell.setPointerCapture(event.pointerId);
+          this.dragStart = { x: event.clientX, y: event.clientY, panX: this.panX, panY: this.panY };
+          this.video.style.transition = 'none';
+          this.shell.style.cursor = 'grabbing';
+        });
+        this.shell.addEventListener('pointermove', event => {
+          if (!this.dragging || !this.dragStart) return;
+          const rect = this.shell.getBoundingClientRect();
+          const maxX = (rect.width * (this.zoom - 1)) / 2;
+          const maxY = (rect.height * (this.zoom - 1)) / 2;
+          this.panX = clamp(this.dragStart.panX + event.clientX - this.dragStart.x, -maxX, maxX);
+          this.panY = clamp(this.dragStart.panY + event.clientY - this.dragStart.y, -maxY, maxY);
+          this.applyZoom();
+        });
+        const stopDrag = event => {
+          if (!this.dragging) return;
+          this.dragging = false;
+          this.dragStart = null;
+          this.video.style.transition = '';
+          this.shell.style.cursor = '';
+          try { this.shell.releasePointerCapture(event.pointerId); } catch {}
+        };
+        this.shell.addEventListener('pointerup', stopDrag);
+        this.shell.addEventListener('pointercancel', stopDrag);
+      }
+
+      startIfReady() {
+        if (this.destroyed) return;
+        if (!state.bridge.checked) {
+          this.setStatus('connecting', 'Проверка моста');
+          return;
+        }
+        if (!state.bridge.online) {
+          this.setStatus('offline', 'Мост не запущен');
+          this.placeholderText.textContent = 'Локальный мост выключен';
+          return;
+        }
+        this.start();
+      }
+
+      onBridgeState() {
+        if (this.destroyed) return;
+        if (!state.bridge.online) {
+          if (!this.isLive) {
+            this.clearRetry();
+            this.teardownConnections();
+            this.started = false;
+            this.setStatus('offline', 'Мост не запущен');
+            this.placeholderText.textContent = 'Локальный мост выключен';
+          }
+          return;
+        }
+        if (!this.started && !this.isLive) {
+          this.started = false;
+          this.start();
+        }
+      }
+
+      refreshPosterIfIdle() {
+        if (!this.isLive) this.refreshPoster();
+      }
+
+      refreshPoster() {
+        if (!state.bridge.online || !this.streamName || this.isLive || this.destroyed) return;
+        const url = apiUrl(`/api/frame.jpeg?src=${encodeURIComponent(this.streamName)}&width=640&_=${Date.now()}`);
+        this.poster.onload = () => {
+          if (!this.isLive) this.poster.classList.add('is-loaded');
+        };
+        this.poster.onerror = () => this.poster.classList.remove('is-loaded');
+        this.poster.src = url;
+      }
+
+      async start() {
+        if (this.destroyed || this.isLive) return;
+        if (!state.bridge.online) {
+          this.startIfReady();
+          return;
+        }
+        if (this.started) return;
+        this.started = true;
+        const gen = ++this.gen;
+        this.setStatus('connecting', 'Подключение');
+        this.placeholderText.textContent = 'Подключение к камере';
+        this.hideError();
+        try {
+          const registration = await registerStream(this.camera);
+          if (this.destroyed || gen !== this.gen) return;
+          this.streamName = registration.name;
+          this.refreshPoster();
+          this.connectWebRTC(gen);
+        } catch {
+          if (this.destroyed || gen !== this.gen) return;
+          this.started = false;
+          this.setStatus('error', 'Ошибка моста');
+          this.showError('Не удалось зарегистрировать поток. Проверьте адрес камеры и данные входа.');
+          this.scheduleRetry(12000);
+        }
+      }
+
+      connectWebRTC(gen) {
+        if (this.destroyed || gen !== this.gen) return;
+        this.mode = 'webrtc';
+        this.cleanupWebRTC();
+        this.teardownMSE();
+        this.setStatus('connecting', 'Подключение · WebRTC');
+        this.placeholderText.textContent = 'Соединение WebRTC';
+        this.isLive = false;
+
+        if (typeof RTCPeerConnection !== 'function' || typeof WebSocket !== 'function') {
+          this.startMSE(gen);
+          return;
+        }
+
+        let settled = false;
+        let socket;
+        try {
+          socket = new WebSocket(wsUrl(`/api/ws?src=${encodeURIComponent(this.streamName)}`));
+        } catch {
+          this.startMSE(gen);
+          return;
+        }
+        this.ws = socket;
+        socket.binaryType = 'arraybuffer';
+
+        const fail = () => {
+          if (this.destroyed || gen !== this.gen || settled) return;
+          settled = true;
+          clearTimeout(this.webrtcTimer);
+          this.webrtcTimer = 0;
+          this.cleanupWebRTC();
+          if (this.destroyed || gen !== this.gen) return;
+          this.startMSE(gen);
+        };
+
+        this.webrtcTimer = setTimeout(fail, 7000);
+
+        socket.onopen = async () => {
+          if (this.destroyed || gen !== this.gen) {
+            try { socket.close(); } catch {}
+            return;
+          }
+          try {
+            const pc = new RTCPeerConnection({ iceServers: [], bundlePolicy: 'max-bundle' });
+            this.pc = pc;
+            this.remoteCandidates = [];
+            pc.addTransceiver('video', { direction: 'recvonly' });
+            pc.addTransceiver('audio', { direction: 'recvonly' });
+            pc.onicecandidate = event => {
+              if (!event.candidate) return;
+              const candidate = event.candidate.toJSON().candidate;
+              if (socket.readyState === WebSocket.OPEN) {
+                socket.send(JSON.stringify({ type: 'webrtc/candidate', value: candidate }));
+              }
+            };
+            pc.onconnectionstatechange = () => {
+              if (this.destroyed || gen !== this.gen) return;
+              if (pc.connectionState === 'connected' && !settled) {
+                settled = true;
+                clearTimeout(this.webrtcTimer);
+                this.webrtcTimer = 0;
+                const tracks = [];
+                pc.getTransceivers().forEach(transceiver => {
+                  if (transceiver.currentDirection === 'recvonly' && transceiver.receiver && transceiver.receiver.track) {
+                    tracks.push(transceiver.receiver.track);
+                  }
+                });
+                if (!tracks.some(track => track.kind === 'video')) {
+                  fail();
+                  return;
+                }
+                this.video.srcObject = new MediaStream(tracks);
+                this.mode = 'webrtc';
+                this.markLive('WebRTC');
+                const signalSocket = this.ws;
+                this.ws = null;
+                if (signalSocket) {
+                  signalSocket.onopen = signalSocket.onmessage = signalSocket.onerror = signalSocket.onclose = null;
+                  try { signalSocket.close(); } catch {}
+                }
+              } else if (settled && pc.connectionState === 'failed') {
+                this.handleConnectionLost();
+              } else if (settled && pc.connectionState === 'disconnected') {
+                clearTimeout(this.reconnectTimer);
+                this.reconnectTimer = setTimeout(() => {
+                  if (!this.destroyed && this.isLive && this.pc && this.pc.connectionState === 'disconnected') {
+                    this.handleConnectionLost();
+                  }
+                }, 3000);
+              }
+            };
+            const offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
+            if (socket.readyState === WebSocket.OPEN) {
+              socket.send(JSON.stringify({ type: 'webrtc/offer', value: offer.sdp }));
+            }
+          } catch {
+            fail();
+          }
+        };
+
+        socket.onmessage = async event => {
+          if (this.destroyed || gen !== this.gen || settled) return;
+          if (typeof event.data !== 'string') return;
+          let message;
+          try { message = JSON.parse(event.data); } catch { return; }
+          if (message.type === 'webrtc/answer' && this.pc) {
+            try {
+              await this.pc.setRemoteDescription({ type: 'answer', sdp: message.value });
+              const candidates = this.remoteCandidates.splice(0);
+              for (const candidate of candidates) {
+                this.pc.addIceCandidate({ candidate, sdpMid: '0' }).catch(() => {});
+              }
+            } catch {
+              fail();
+            }
+          } else if (message.type === 'webrtc/candidate' && this.pc) {
+            const candidate = message.value;
+            if (!candidate) return;
+            if (this.pc.remoteDescription) {
+              this.pc.addIceCandidate({ candidate, sdpMid: '0' }).catch(() => {});
+            } else {
+              this.remoteCandidates.push(candidate);
+            }
+          } else if (message.type === 'error') {
+            fail();
+          }
+        };
+
+        socket.onerror = () => {};
+        socket.onclose = () => {
+          if (!settled) fail();
+        };
+      }
+
+      startMSE(gen) {
+        if (this.destroyed || gen !== this.gen) return;
+        this.mode = 'mse';
+        this.cleanupWebRTC();
+        this.teardownMSE();
+        this.setStatus('connecting', 'Подключение · MSE');
+        this.placeholderText.textContent = 'Резервный поток MSE';
+
+        if (!window.MediaSource || !this.video) {
+          this.failMSE('Браузер не поддерживает MSE');
+          return;
+        }
+
+        const codecs = mseCodecString();
+        if (!codecs) {
+          this.failMSE('Нет поддерживаемых кодеков для MSE');
+          return;
+        }
+
+        try {
+          const mediaSource = new MediaSource();
+          this.ms = mediaSource;
+          this.video.srcObject = null;
+          this.objectUrl = URL.createObjectURL(mediaSource);
+          this.video.src = this.objectUrl;
+          this.video.load();
+          this.syncAudio();
+          this.mseQueue = [];
+          this.mseQueueBytes = 0;
+          this.sb = null;
+          this.mseReady = false;
+          this.mseRequested = false;
+
+          mediaSource.addEventListener('sourceopen', () => {
+            if (this.destroyed || gen !== this.gen || this.ms !== mediaSource) return;
+            this.mseReady = true;
+            this.video.play().catch(() => {});
+            this.requestMSE();
+          }, { once: true });
+
+          const ws = new WebSocket(wsUrl(`/api/ws?src=${encodeURIComponent(this.streamName)}`));
+          this.ws = ws;
+          ws.binaryType = 'arraybuffer';
+          ws.onopen = () => {
+            if (this.destroyed || gen !== this.gen) return;
+            this.requestMSE();
+          };
+          ws.onmessage = event => {
+            if (this.destroyed || gen !== this.gen) return;
+            if (typeof event.data === 'string') {
+              let message;
+              try { message = JSON.parse(event.data); } catch { return; }
+              if (message.type === 'mse') {
+                this.setupMSEBuffer(message.value, gen);
+              } else if (message.type === 'error') {
+                this.failMSE('go2rtc не смог открыть поток');
+              }
+            } else {
+              this.appendMSE(new Uint8Array(event.data));
+            }
+          };
+          ws.onerror = () => {};
+          ws.onclose = () => {
+            if (this.destroyed || gen !== this.gen || this.isLive) return;
+            this.failMSE('Соединение MSE закрыто');
+          };
+          this.mseFirstFrameTimer = setTimeout(() => {
+            if (this.destroyed || gen !== this.gen || this.isLive) return;
+            this.failMSE('Камера не прислала видео за 15 секунд');
+          }, 15000);
+        } catch {
+          this.failMSE('Не удалось запустить MSE');
+        }
+      }
+
+      requestMSE() {
+        if (!this.mseReady || this.mseRequested || !this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+        this.mseRequested = true;
+        const codecs = mseCodecString();
+        if (!codecs) {
+          this.failMSE('Нет поддерживаемых кодеков для MSE');
+          return;
+        }
+        this.ws.send(JSON.stringify({ type: 'mse', value: codecs }));
+      }
+
+      setupMSEBuffer(mime, gen) {
+        if (this.destroyed || gen !== this.gen || !this.ms || this.sb) return;
+        try {
+          const sourceBuffer = this.ms.addSourceBuffer(mime);
+          sourceBuffer.mode = 'segments';
+          this.sb = sourceBuffer;
+          this.mode = 'mse';
+          sourceBuffer.addEventListener('updateend', () => this.onSourceBufferUpdate());
+          this.flushMSEQueue();
+        } catch {
+          this.failMSE('Кодек потока не поддерживается MSE');
+        }
+      }
+
+      appendMSE(data) {
+        if (this.destroyed || !data || !data.byteLength) return;
+        if (!this.sb || this.sb.updating) {
+          this.mseQueue.push(data);
+          this.mseQueueBytes += data.byteLength;
+          if (this.mseQueueBytes > 8 * 1024 * 1024) {
+            this.failMSE('Переполнен буфер MSE');
+          }
+          return;
+        }
+        try {
+          this.sb.appendBuffer(data);
+        } catch (error) {
+          if (error && error.name === 'QuotaExceededError') {
+            this.mseQueue.push(data);
+            this.trimMSEBuffer(true);
+          } else {
+            this.failMSE('Ошибка записи в буфер MSE');
+          }
+        }
+      }
+
+      flushMSEQueue() {
+        if (!this.sb || this.sb.updating) return;
+        while (this.mseQueue.length) {
+          const chunk = this.mseQueue.shift();
+          this.mseQueueBytes -= chunk.byteLength;
+          try {
+            this.sb.appendBuffer(chunk);
+            return;
+          } catch (error) {
+            if (error && error.name === 'QuotaExceededError') {
+              this.mseQueue.unshift(chunk);
+              this.mseQueueBytes += chunk.byteLength;
+              this.trimMSEBuffer(true);
+              return;
+            }
+            this.failMSE('Ошибка MSE');
+            return;
+          }
+        }
+        this.onMSEIdle();
+      }
+
+      onSourceBufferUpdate() {
+        if (this.destroyed || !this.sb) return;
+        this.flushMSEQueue();
+      }
+
+      onMSEIdle() {
+        if (this.destroyed || !this.sb || !this.ms || this.ms.readyState !== 'open') return;
+        try {
+          const buffered = this.sb.buffered;
+          if (!buffered.length) return;
+          const end = buffered.end(buffered.length - 1);
+          const start = buffered.start(0);
+          if (end - start > 24) {
+            try { this.sb.remove(start, end - 12); } catch {}
+          }
+          if (this.video.readyState >= 2) {
+            if (this.video.currentTime < end - 1.5) {
+              this.video.currentTime = Math.max(0, end - 0.2);
+            }
+            const gap = end - this.video.currentTime;
+            this.video.playbackRate = gap > 0.7 ? 1.12 : 1;
+          }
+        } catch {}
+      }
+
+      trimMSEBuffer(force) {
+        if (!this.sb || this.sb.updating) return;
+        try {
+          const buffered = this.sb.buffered;
+          if (!buffered.length) return;
+          const start = buffered.start(0);
+          const end = buffered.end(buffered.length - 1);
+          if (force || end - start > 18) {
+            this.sb.remove(start, end - (force ? 3 : 8));
+          }
+        } catch {}
+      }
+
+      markLive(label) {
+        if (this.destroyed) return;
+        if (this.isLive && this.modeChip.textContent === label) return;
+        this.isLive = true;
+        this.started = true;
+        clearTimeout(this.mseFirstFrameTimer);
+        clearTimeout(this.retryTimer);
+        this.root.classList.add('is-live');
+        this.root.classList.remove('is-error');
+        this.liveChip.classList.remove('hidden');
+        this.modeChip.textContent = label;
+        this.modeChip.classList.remove('hidden');
+        this.zoomControls.classList.remove('hidden');
+        this.hideError();
+        this.setStatus('live', 'В эфире · ' + label);
+        this.poster.classList.remove('is-loaded');
+        this.poster.removeAttribute('src');
+        this.syncAudio();
+        this.video.play().catch(() => {});
+      }
+
+      setStatus(kind, text) {
+        this.root.dataset.status = kind;
+        this.statusEl.textContent = text;
+        if (kind !== 'live') {
+          this.root.classList.remove('is-live');
+          this.isLive = false;
+          this.liveChip.classList.add('hidden');
+          this.modeChip.classList.add('hidden');
+          this.zoomControls.classList.add('hidden');
+          if (kind === 'offline') this.placeholderText.textContent = 'Локальный мост выключен';
+          if (kind === 'error') this.placeholderText.textContent = 'Поток недоступен';
+        }
+      }
+
+      showError(message) {
+        this.root.classList.add('is-error');
+        this.errorText.textContent = message;
+        this.errorOverlay.classList.remove('hidden');
+      }
+
+      hideError() {
+        this.root.classList.remove('is-error');
+        this.errorOverlay.classList.add('hidden');
+      }
+
+      handleConnectionLost() {
+        if (this.destroyed) return;
+        this.stopRecording(true);
+        this.teardownConnections();
+        this.started = false;
+        this.setStatus('error', 'Поток прерван');
+        this.showError('Соединение с камерой прервано. Попробуйте снова.');
+        this.scheduleRetry(8000);
+      }
+
+      failMSE(message) {
+        if (this.destroyed) return;
+        this.stopRecording(true);
+        this.teardownConnections();
+        this.started = false;
+        this.setStatus('error', 'Ошибка потока');
+        this.showError(message || 'Не удалось запустить резервный поток MSE.');
+        this.scheduleRetry(12000);
+      }
+
+      scheduleRetry(delay) {
+        clearTimeout(this.retryTimer);
+        this.retryTimer = setTimeout(() => {
+          if (this.destroyed) return;
+          this.started = false;
+          if (!state.bridge.online) {
+            this.setStatus('offline', 'Мост не запущен');
+            return;
+          }
+          this.start();
+        }, delay);
+      }
+
+      clearRetry() {
+        clearTimeout(this.retryTimer);
+        this.retryTimer = 0;
+      }
+
+      retry() {
+        if (this.destroyed) return;
+        this.clearRetry();
+        this.teardownConnections();
+        this.started = false;
+        this.hideError();
+        this.setStatus(state.bridge.online ? 'connecting' : 'offline', state.bridge.online ? 'Подключение' : 'Мост не запущен');
+        if (state.bridge.online) {
+          this.start();
+        } else {
+          checkBridge({ notify: true });
+        }
+      }
+
+      cleanupWebRTC() {
+        clearTimeout(this.webrtcTimer);
+        this.webrtcTimer = 0;
+        clearTimeout(this.reconnectTimer);
+        this.reconnectTimer = 0;
+        if (this.ws) {
+          const ws = this.ws;
+          this.ws = null;
+          ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null;
+          try { ws.close(); } catch {}
+        }
+        if (this.pc) {
+          const pc = this.pc;
+          this.pc = null;
+          pc.onicecandidate = null;
+          pc.onconnectionstatechange = null;
+          pc.ontrack = null;
+          try { pc.close(); } catch {}
+        }
+        this.remoteCandidates = [];
+      }
+
+      teardownMSE() {
+        clearTimeout(this.mseFirstFrameTimer);
+        this.mseFirstFrameTimer = 0;
+        if (this.ws && this.mode === 'mse') {
+          const ws = this.ws;
+          this.ws = null;
+          ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null;
+          try { ws.close(); } catch {}
+        }
+        this.sb = null;
+        this.ms = null;
+        this.mseQueue = [];
+        this.mseQueueBytes = 0;
+        this.mseReady = false;
+        this.mseRequested = false;
+        this.video.pause();
+        this.video.srcObject = null;
+        if (this.objectUrl) {
+          try { URL.revokeObjectURL(this.objectUrl); } catch {}
+          this.objectUrl = '';
+        }
+        if (this.video.hasAttribute('src')) {
+          this.video.removeAttribute('src');
+          try { this.video.load(); } catch {}
+        }
+      }
+
+      teardownConnections() {
+        this.cleanupWebRTC();
+        this.teardownMSE();
+        this.video.srcObject = null;
+      }
+
+      setZoom(value) {
+        const next = clamp(Number(value) || 1, 1, 4);
+        this.zoom = next;
+        if (next <= 1) {
+          this.panX = 0;
+          this.panY = 0;
+        } else {
+          const rect = this.shell.getBoundingClientRect();
+          const maxX = (rect.width * (next - 1)) / 2;
+          const maxY = (rect.height * (next - 1)) / 2;
+          this.panX = clamp(this.panX, -maxX, maxX);
+          this.panY = clamp(this.panY, -maxY, maxY);
+        }
+        this.applyZoom();
+      }
+
+      applyZoom() {
+        this.video.style.transform = `translate(${this.panX}px, ${this.panY}px) scale(${this.zoom})`;
+        if (this.zoomLabel) this.zoomLabel.textContent = Math.round(this.zoom * 100) + '%';
+      }
+
+      syncAudio() {
+        this.video.volume = clamp(state.settings.volume, 0, 1);
+        const audible = state.audioUnlocked && !state.settings.muted && !this.localMuted && state.settings.volume > 0;
+        this.video.muted = !audible;
+        const muteIcon = this.muteButton ? this.muteButton.querySelector('use') : null;
+        if (muteIcon) muteIcon.setAttribute('href', audible ? '#i-volume' : '#i-volume-x');
+        if (this.muteButton) {
+          this.muteButton.classList.toggle('is-muted', !audible);
+          this.muteButton.title = audible ? 'Выключить звук камеры' : 'Включить звук камеры';
+          this.muteButton.setAttribute('aria-label', this.muteButton.title);
+        }
+      }
+
+      toggleAudio() {
+        const audible = state.audioUnlocked && !state.settings.muted && !this.localMuted && state.settings.volume > 0;
+        if (audible) {
+          this.localMuted = true;
+        } else {
+          this.localMuted = false;
+          state.audioUnlocked = true;
+          if (state.settings.muted || state.settings.volume === 0) {
+            state.settings.muted = false;
+            if (state.settings.volume === 0) state.settings.volume = 0.6;
+            updateVolumeUI();
+            persistSettingsSoon();
+          }
+        }
+        syncAllAudio();
+        if (!this.video.muted) this.video.play().catch(() => {});
+      }
+
+      takeSnapshot() {
+        if (!this.isLive || this.video.readyState < 2 || !this.video.videoWidth) {
+          showToast('Кадр ещё не получен. Дождитесь подключения камеры', 'error');
+          return;
+        }
+        const sourceWidth = this.video.videoWidth;
+        const sourceHeight = this.video.videoHeight;
+        const zoom = this.zoom || 1;
+        const cropWidth = sourceWidth / zoom;
+        const cropHeight = sourceHeight / zoom;
+        const sourceX = (sourceWidth - cropWidth) / 2;
+        const sourceY = (sourceHeight - cropHeight) / 2;
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(cropWidth);
+        canvas.height = Math.round(cropHeight);
+        const context = canvas.getContext('2d');
+        if (!context) {
+          showToast('Canvas недоступен в этом браузере', 'error');
+          return;
+        }
+        try {
+          context.drawImage(this.video, sourceX, sourceY, cropWidth, cropHeight, 0, 0, canvas.width, canvas.height);
+          canvas.toBlob(blob => {
+            if (!blob) {
+              showToast('Не удалось создать скриншот', 'error');
+              return;
+            }
+            const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+            downloadBlob(blob, `${sanitizeFilename(this.camera.name)}_${stamp}.png`);
+            showToast('Скриншот сохранён');
+          }, 'image/png');
+        } catch {
+          showToast('Браузер заблокировал захват кадра', 'error');
+        }
+      }
+
+      toggleRecording() {
+        if (this.rec) {
+          this.stopRecording(false);
+          return;
+        }
+        this.startRecording();
+      }
+
+      startRecording() {
+        if (!this.isLive || this.video.readyState < 2 || !this.video.videoWidth) {
+          showToast('Запись начнётся после появления видео', 'error');
+          return;
+        }
+        if (typeof MediaRecorder !== 'function' || typeof this.video.captureStream !== 'function') {
+          showToast('Запись не поддерживается этим браузером', 'error');
+          return;
+        }
+        let stream;
+        try {
+          stream = this.video.captureStream();
+        } catch {
+          showToast('Не удалось захватить видеопоток', 'error');
+          return;
+        }
+        if (!stream || !stream.getVideoTracks().length) {
+          showToast('В потоке нет видеодорожки для записи', 'error');
+          return;
+        }
+        const candidates = [
+          'video/webm;codecs=vp9,opus',
+          'video/webm;codecs=vp8,opus',
+          'video/webm',
+          'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+          'video/mp4'
+        ];
+        const mimeType = candidates.find(type => {
+          try { return MediaRecorder.isTypeSupported(type); } catch { return false; }
+        }) || '';
+        let recorder;
+        try {
+          recorder = new MediaRecorder(stream, mimeType ? { mimeType, videoBitsPerSecond: 4500000 } : undefined);
+        } catch {
+          showToast('MediaRecorder не смог запуститься', 'error');
+          return;
+        }
+        const extension = mimeType.includes('mp4') ? 'mp4' : 'webm';
+        const chunks = [];
+        const startedAt = Date.now();
+        this.rec = { recorder, chunks, startedAt, extension, timer: 0, stream };
+        recorder.ondataavailable = event => {
+          if (event.data && event.data.size) chunks.push(event.data);
+        };
+        recorder.onerror = () => {
+          showToast('Ошибка записи видео', 'error');
+          this.resetRecordingUI();
+        };
+        recorder.onstop = () => {
+          const duration = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
+          const blob = new Blob(chunks, { type: mimeType || 'video/webm' });
+          const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+          if (blob.size > 0) {
+            downloadBlob(blob, `${sanitizeFilename(this.camera.name)}_${stamp}.${extension}`);
+            showToast(`Запись сохранена · ${formatClock(duration)}`);
+          } else {
+            showToast('Запись пустая — видео не было захвачено', 'error');
+          }
+          stream.getTracks().forEach(track => { try { track.stop(); } catch {} });
+          this.resetRecordingUI();
+        };
+        try {
+          recorder.start(1000);
+        } catch {
+          showToast('Не удалось начать запись', 'error');
+          this.resetRecordingUI();
+          return;
+        }
+        this.root.classList.add('is-recording');
+        this.recordButton.classList.add('is-recording');
+        this.recordButton.innerHTML = icon('stop');
+        this.recordButton.title = 'Остановить запись';
+        this.recordButton.setAttribute('aria-label', 'Остановить запись');
+        this.recTimer.classList.remove('hidden');
+        this.recTime.textContent = '00:00';
+        this.rec.timer = setInterval(() => {
+          const seconds = Math.floor((Date.now() - startedAt) / 1000);
+          this.recTime.textContent = formatClock(seconds);
+        }, 500);
+      }
+
+      stopRecording(silent) {
+        if (!this.rec) return;
+        const rec = this.rec;
+        clearInterval(rec.timer);
+        try {
+          if (rec.recorder.state !== 'inactive') rec.recorder.stop();
+        } catch {
+          this.resetRecordingUI();
+        }
+        if (silent) this.rec = null;
+      }
+
+      resetRecordingUI() {
+        if (this.rec) {
+          clearInterval(this.rec.timer);
+          this.rec = null;
+        }
+        this.root.classList.remove('is-recording');
+        this.recordButton.classList.remove('is-recording');
+        this.recordButton.innerHTML = icon('record');
+        this.recordButton.title = 'Начать запись';
+        this.recordButton.setAttribute('aria-label', 'Начать запись');
+        this.recTimer.classList.add('hidden');
+        this.recTime.textContent = '00:00';
+      }
+
+      destroy() {
+        this.destroyed = true;
+        this.gen += 1;
+        this.clearRetry();
+        clearTimeout(this.retryTimer);
+        clearTimeout(this.posterTimer);
+        this.stopRecording(true);
+        this.teardownConnections();
+        this.poster.onload = this.poster.onerror = null;
+        this.poster.removeAttribute('src');
+        this.video.pause();
+        this.video.srcObject = null;
+        this.isLive = false;
+      }
+    }
+
+    /* ---------- Camera form ---------- */
+
+    function setProtocol(protocol, updatePort = false) {
+      if (!PROTOCOLS.includes(protocol)) protocol = 'dvrip';
+      formProtocol = protocol;
+      els.camProtocol.value = protocol;
+      $$('#protocolPicker .choice').forEach(button => button.classList.toggle('is-active', button.dataset.protocol === protocol));
+      const isCustom = protocol === 'custom';
+      const isRtsp = protocol === 'rtsp';
+      els.fieldHost.classList.toggle('hidden', isCustom);
+      els.fieldPort.classList.toggle('hidden', isCustom);
+      els.fieldPath.classList.toggle('hidden', !isRtsp);
+      els.fieldUrl.classList.toggle('hidden', !isCustom);
+      els.fieldChannel.classList.toggle('hidden', isCustom || isRtsp);
+      els.camHost.required = !isCustom;
+      els.camPort.required = !isCustom;
+      els.camHost.disabled = isCustom;
+      els.camPort.disabled = isCustom;
+      if (updatePort && !isCustom) {
+        const expected = isRtsp ? 554 : 34567;
+        if (!els.camPort.value || ['554', '34567'].includes(els.camPort.value)) {
+          els.camPort.value = String(expected);
+        }
+      }
+      els.camPort.placeholder = isRtsp ? '554' : '34567';
+      els.camHost.placeholder = 'IP-адрес камеры';
+      els.camPath.placeholder = isRtsp ? '/stream1  ·  /h264Preview_01_main' : '/';
+      els.camUrl.placeholder = isCustom ? 'rtsp://...' : '';
+    }
+
+    function setStream(stream) {
+      formStream = stream === 'sub' ? 'sub' : 'main';
+      els.camStream.value = formStream;
+      $$('#streamPicker .choice').forEach(button => button.classList.toggle('is-active', button.dataset.stream === formStream));
+    }
+
+    function resetPasswordVisibility() {
+      els.camPass.type = 'password';
+      const use = els.passwordEye.querySelector('use');
+      if (use) use.setAttribute('href', '#i-eye');
+    }
+
+    function openCameraModal(camera = null) {
+      closeAllLayers();
+      els.cameraForm.reset();
+      resetPasswordVisibility();
+      if (camera) {
+        els.cameraModalTitle.textContent = 'Изменить камеру';
+        els.camId.value = camera.id;
+        els.camName.value = camera.name;
+        setProtocol(camera.protocol, false);
+        els.camHost.value = camera.host || '';
+        els.camPort.value = camera.port || (camera.protocol === 'rtsp' ? 554 : 34567);
+        els.camUser.value = camera.username || '';
+        els.camPass.value = camera.password || '';
+        els.camPath.value = camera.path || '';
+        els.camUrl.value = camera.url || '';
+        els.camChannel.value = String(camera.channel ?? 0);
+        setStream(camera.stream);
+        els.camFavorite.checked = Boolean(camera.favorite);
+        els.deleteCameraBtn.classList.remove('hidden');
+      } else {
+        els.cameraModalTitle.textContent = 'Добавить камеру';
+        els.camId.value = '';
+        setProtocol('dvrip', true);
+        els.camPort.value = '34567';
+        setStream('main');
+        els.camFavorite.checked = false;
+        els.deleteCameraBtn.classList.add('hidden');
+      }
+      openLayer(els.cameraModal);
+    }
+
+    function cameraFromForm() {
+      const protocol = formProtocol;
+      const name = els.camName.value.trim();
+      if (!name) {
+        showToast('Введите название камеры', 'error');
+        els.camName.focus();
+        return null;
+      }
+      if (protocol !== 'custom') {
+        const host = cleanHost(els.camHost.value);
+        if (!host) {
+          showToast('Введите IP-адрес или хост камеры', 'error');
+          els.camHost.focus();
+          return null;
+        }
+        const port = Number.parseInt(els.camPort.value, 10);
+        if (!Number.isFinite(port) || port < 1 || port > 65535) {
+          showToast('Порт должен быть от 1 до 65535', 'error');
+          els.camPort.focus();
+          return null;
+        }
+      }
+      if (protocol === 'custom') {
+        const url = els.camUrl.value.trim();
+        if (!url || !/^[A-Za-z][A-Za-z0-9+.-]*:/.test(url)) {
+          showToast('Введите корректный URL источника', 'error');
+          els.camUrl.focus();
+          return null;
+        }
+      }
+      const existing = state.cameras.find(camera => camera.id === els.camId.value);
+      const channel = Number.parseInt(els.camChannel.value, 10);
+      return {
+        id: existing ? existing.id : newId(),
+        name,
+        protocol,
+        host: cleanHost(els.camHost.value),
+        port: Number.parseInt(els.camPort.value, 10) || (protocol === 'rtsp' ? 554 : 34567),
+        username: els.camUser.value.slice(0, 160),
+        password: els.camPass.value.slice(0, 320),
+        path: els.camPath.value.trim().slice(0, 2048),
+        url: els.camUrl.value.trim().slice(0, 2048),
+        channel: Number.isFinite(channel) ? clamp(channel, 0, 255) : 0,
+        stream: formStream,
+        favorite: els.camFavorite.checked,
+        createdAt: existing ? existing.createdAt : Date.now()
+      };
+    }
+
+    async function saveCameraFromForm(event) {
+      event.preventDefault();
+      const camera = cameraFromForm();
+      if (!camera) return;
+      const existing = state.cameras.some(item => item.id === camera.id);
+      try {
+        await dbPutCamera(camera);
+      } catch {
+        showToast('Не удалось сохранить камеру в IndexedDB', 'error');
+        return;
+      }
+      if (existing) {
+        const index = state.cameras.findIndex(item => item.id === camera.id);
+        state.cameras[index] = camera;
+      } else {
+        state.cameras.push(camera);
+      }
+      state.cameras.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+      closeLayer(els.cameraModal);
+      const filtered = filteredCameras();
+      const index = filtered.findIndex(item => item.id === camera.id);
+      if (index >= 0) state.page = Math.floor(index / state.settings.grid);
+      renderAll();
+      showToast(existing ? 'Камера обновлена' : 'Камера добавлена');
+    }
+
+    async function removeCamera(camera) {
+      const confirmed = await askConfirm({
+        title: 'Удалить камеру?',
+        text: `«${camera.name}» и её учётные данные будут удалены из этого браузера.`,
+        okLabel: 'Удалить',
+        danger: true
+      });
+      if (!confirmed) return;
+      closeLayer(els.cameraModal);
+      try {
+        await dbDeleteCamera(camera.id);
+      } catch {
+        showToast('Не удалось удалить камеру', 'error');
+        return;
+      }
+      state.cameras = state.cameras.filter(item => item.id !== camera.id);
+      unregisterCameraStreams(camera);
+      renderAll();
+      showToast('Камера удалена');
+    }
+
+    async function toggleFavorite(camera) {
+      camera.favorite = !camera.favorite;
+      try {
+        await dbPutCamera(camera);
+      } catch {
+        camera.favorite = !camera.favorite;
+        showToast('Не удалось изменить избранное', 'error');
+        return;
+      }
+      if (state.settings.filter === 'favorites' && !camera.favorite) {
+        renderAll();
+      } else {
+        const card = els.cameraGrid.querySelector(`[data-camera-id="${cssEscape(camera.id)}"]`);
+        if (card) {
+          const button = $('.fav-btn', card);
+          button.classList.toggle('is-favorite', camera.favorite);
+          button.title = camera.favorite ? 'Убрать из избранного' : 'В избранное';
+          button.setAttribute('aria-label', button.title);
+        }
+        renderTabs();
+      }
+    }
+
+    /* ---------- Settings / backup ---------- */
+
+    function openSettings() {
+      els.bridgeUrl.value = state.settings.bridge;
+      els.bridgeTestResult.className = 'inline-test';
+      els.bridgeTestResult.textContent = '';
+      openLayer(els.settingsModal);
+    }
+
+    async function testBridgeFromSettings() {
+      const normalized = normalizeBridgeUrl(els.bridgeUrl.value);
+      if (!normalized) {
+        els.bridgeTestResult.className = 'inline-test is-error';
+        els.bridgeTestResult.textContent = 'Некорректный адрес моста';
+        return;
+      }
+      els.testBridgeBtn.disabled = true;
+      els.bridgeTestResult.className = 'inline-test';
+      els.bridgeTestResult.textContent = 'Проверка…';
+      try {
+        const info = await probeBridge(normalized);
+        els.bridgeTestResult.className = 'inline-test is-ok';
+        els.bridgeTestResult.innerHTML = `${icon('check')} go2rtc ${escapeHTML(info.version || '')} доступен`;
+      } catch {
+        els.bridgeTestResult.className = 'inline-test is-error';
+        els.bridgeTestResult.innerHTML = `${icon('alert')} Нет ответа. Проверьте, что мост запущен.`;
+      } finally {
+        els.testBridgeBtn.disabled = false;
+      }
+    }
+
+    async function saveSettingsFromForm(event) {
+      event.preventDefault();
+      const normalized = normalizeBridgeUrl(els.bridgeUrl.value);
+      if (!normalized) {
+        showToast('Введите корректный HTTP-адрес моста', 'error');
+        els.bridgeUrl.focus();
+        return;
+      }
+      const changed = normalized !== state.settings.bridge;
+      state.settings.bridge = normalized;
+      try {
+        await dbPutSettings(state.settings);
+      } catch {
+        showToast('Не удалось сохранить настройки', 'error');
+        return;
+      }
+      closeLayer(els.settingsModal);
+      if (changed) {
+        state.players.forEach(player => player.destroy());
+        state.players.clear();
+        state.bridge = { online: false, checked: false, checking: false, version: '', error: '' };
+        renderAll();
+        checkBridge({ notify: true });
+      } else {
+        showToast('Настройки сохранены');
+      }
+    }
+
+    function exportCameras() {
+      const payload = {
+        format: 'icseeweb-cameras',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        cameras: state.cameras
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const stamp = new Date().toISOString().slice(0, 10);
+      downloadBlob(blob, `icseeweb-cameras-${stamp}.json`);
+      showToast(`Экспортировано камер: ${state.cameras.length}`, 'info');
+    }
+
+    async function importCamerasFile(file) {
+      if (!file) return;
+      if (file.size > 3 * 1024 * 1024) {
+        showToast('Файл слишком большой', 'error');
+        return;
+      }
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        const rawList = Array.isArray(parsed) ? parsed : parsed && Array.isArray(parsed.cameras) ? parsed.cameras : null;
+        if (!rawList) throw new Error('bad format');
+        const cameras = uniqueCameras(rawList.map((item, index) => normalizeCamera(item, index)).filter(Boolean));
+        if (!cameras.length) {
+          showToast('В файле не найдено ни одной камеры', 'error');
+          return;
+        }
+        const confirmed = await askConfirm({
+          title: 'Импортировать камеры?',
+          text: `Текущий список будет заменён. В файле камер: ${cameras.length}. Пароли останутся только в этом браузере.`,
+          okLabel: 'Импортировать',
+          danger: false
+        });
+        if (!confirmed) return;
+        await dbReplaceCameras(cameras);
+        state.cameras = cameras.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+        state.page = 0;
+        closeLayer(els.settingsModal);
+        renderAll();
+        showToast(`Импортировано камер: ${cameras.length}`);
+      } catch {
+        showToast('Не удалось прочитать JSON-файл', 'error');
+      } finally {
+        els.importFile.value = '';
+      }
+    }
+
+    /* ---------- Fullscreen / focus ---------- */
+
+    async function toggleFullscreen() {
+      try {
+        if (document.fullscreenElement) {
+          await document.exitFullscreen();
+        } else {
+          await els.app.requestFullscreen();
+        }
+      } catch {
+        showToast('Полноэкранный режим недоступен', 'error');
+      }
+    }
+
+    function updateFullscreenUI() {
+      const isFull = Boolean(document.fullscreenElement);
+      const use = els.fullscreenIconUse;
+      if (use) use.setAttribute('href', isFull ? '#i-minimize' : '#i-maximize');
+      if (els.fullscreenButton) {
+        els.fullscreenButton.title = isFull ? 'Выйти из полноэкранного режима' : 'Полноэкранный режим';
+        els.fullscreenButton.setAttribute('aria-label', els.fullscreenButton.title);
+      }
+    }
+
+    async function focusCamera(camera) {
+      state.settings.filter = 'all';
+      state.settings.grid = 1;
+      const index = state.cameras.findIndex(item => item.id === camera.id);
+      state.page = index >= 0 ? Math.floor(index / 1) : 0;
+      persistSettingsSoon();
+      renderAll();
+      if (!document.fullscreenElement) {
+        try { await els.app.requestFullscreen(); } catch {}
+      }
+    }
+
+    /* ---------- Audio ---------- */
+
+    function syncAllAudio() {
+      for (const player of state.players.values()) player.syncAudio();
+      updateVolumeUI();
+    }
+
+    function updateVolumeUI() {
+      const volume = clamp(Number(state.settings.volume) || 0, 0, 1);
+      const muted = state.settings.muted || volume === 0;
+      els.volumeRange.value = String(Math.round(volume * 100));
+      els.volumeRange.style.setProperty('--val', Math.round(volume * 100) + '%');
+      els.volumeLabel.textContent = Math.round(volume * 100) + '%';
+      const iconName = muted ? 'volume-x' : volume < 0.5 ? 'volume-low' : 'volume';
+      els.volumeIconUse.setAttribute('href', '#i-' + iconName);
+      els.volumeButton.title = muted ? 'Включить звук' : 'Выключить звук';
+      els.volumeButton.setAttribute('aria-label', els.volumeButton.title);
+      els.volumeButton.classList.toggle('is-active', !muted);
+    }
+
+    function toggleGlobalMute() {
+      state.audioUnlocked = true;
+      if (state.settings.volume === 0) state.settings.volume = 0.8;
+      state.settings.muted = !state.settings.muted;
+      for (const player of state.players.values()) player.localMuted = false;
+      persistSettingsSoon();
+      syncAllAudio();
+      if (!state.settings.muted) {
+        for (const player of state.players.values()) {
+          if (player.isLive) player.video.play().catch(() => {});
+        }
+      }
+    }
+
+    /* ---------- Events ---------- */
+
+    function bindEvents() {
+      document.addEventListener('click', event => {
+        const closeTarget = event.target.closest('[data-close]');
+        if (closeTarget) {
+          const layer = closeTarget.closest('.modal-layer');
+          closeLayer(layer);
+          return;
+        }
+        const target = event.target.closest('[data-action]');
+        if (!target) return;
+        handleAction(target, event);
+      });
+
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && openLayers.length) {
+          closeLayer(openLayers[openLayers.length - 1]);
+        }
+      });
+
+      els.protocolPicker.addEventListener('click', event => {
+        const button = event.target.closest('[data-protocol]');
+        if (button) setProtocol(button.dataset.protocol, true);
+      });
+      els.streamPicker.addEventListener('click', event => {
+        const button = event.target.closest('[data-stream]');
+        if (button) setStream(button.dataset.stream);
+      });
+      els.cameraForm.addEventListener('submit', saveCameraFromForm);
+      els.settingsForm.addEventListener('submit', saveSettingsFromForm);
+      els.deleteCameraBtn.addEventListener('click', () => {
+        const camera = state.cameras.find(item => item.id === els.camId.value);
+        if (camera) removeCamera(camera);
+      });
+      els.testBridgeBtn.addEventListener('click', testBridgeFromSettings);
+      els.importFile.addEventListener('change', () => importCamerasFiles(els.importFile));
+      els.confirmOk.addEventListener('click', () => resolveConfirm(true));
+      els.confirmCancel.addEventListener('click', () => resolveConfirm(false));
+
+      els.volumeButton.addEventListener('click', toggleGlobalMute);
+      els.volumeRange.addEventListener('input', () => {
+        state.audioUnlocked = true;
+        const value = clamp(Number(els.volumeRange.value) / 100, 0, 1);
+        state.settings.volume = value;
+        state.settings.muted = value === 0;
+        for (const player of state.players.values()) player.localMuted = false;
+        persistSettingsSoon();
+        syncAllAudio();
+      });
+
+      document.addEventListener('fullscreenchange', updateFullscreenUI);
+      window.addEventListener('pointerdown', () => {
+        if (!state.audioUnlocked) {
+          state.audioUnlocked = true;
+          syncAllAudio();
+        }
+      }, { once: true, passive: true });
+
+      els.downloadBridgeLink.href = RELEASES_URL;
+    }
+
+    function handleAction(target) {
+      const action = target.dataset.action;
+      const card = target.closest('.camera-card');
+      const player = card ? state.players.get(card.dataset.cameraId) : null;
+
+      switch (action) {
+        case 'add-camera':
+          openCameraModal();
+          break;
+        case 'open-settings':
+          closeAllLayers();
+          openSettings();
+          break;
+        case 'open-help':
+          updateHelpStatus();
+          openLayer(els.helpModal);
+          break;
+        case 'check-bridge':
+          checkBridge({ notify: true });
+          break;
+        case 'filter':
+          state.settings.filter = target.dataset.filter === 'favorites' ? 'favorites' : 'all';
+          state.page = 0;
+          persistSettingsSoon();
+          renderAll();
+          break;
+        case 'grid': {
+          const grid = Number(target.dataset.grid);
+          if ([1, 4, 9].includes(grid)) {
+            state.settings.grid = grid;
+            state.page = 0;
+            persistSettingsSoon();
+            renderAll();
+          }
+          break;
+        }
+        case 'page': {
+          const delta = Number(target.dataset.page) || 0;
+          const perPage = state.settings.grid;
+          const pages = Math.max(1, Math.ceil(filteredCameras().length / perPage));
+          state.page = clamp(state.page + delta, 0, pages - 1);
+          renderGrid();
+          break;
+        }
+        case 'fullscreen':
+          toggleFullscreen();
+          break;
+        case 'tile-favorite': {
+          const camera = card && state.cameras.find(item => item.id === card.dataset.cameraId);
+          if (camera) toggleFavorite(camera);
+          break;
+        }
+        case 'tile-edit': {
+          const camera = card && state.cameras.find(item => item.id === card.dataset.cameraId);
+          if (camera) openCameraModal(camera);
+          break;
+        }
+        case 'tile-expand': {
+          const camera = card && state.cameras.find(item => item.id === card.dataset.cameraId);
+          if (camera) focusCamera(camera);
+          break;
+        }
+        case 'tile-mute':
+          if (player) player.toggleAudio();
+          break;
+        case 'tile-snapshot':
+          if (player) player.takeSnapshot();
+          break;
+        case 'tile-record':
+          if (player) player.toggleRecording();
+          break;
+        case 'zoom-in':
+          if (player) player.setZoom(player.zoom + 0.25);
+          break;
+        case 'zoom-out':
+          if (player) player.setZoom(player.zoom - 0.25);
+          break;
+        case 'zoom-reset':
+          if (player) player.setZoom(1);
+          break;
+        case 'retry-player':
+          if (player) player.retry();
+          break;
+        case 'toggle-password':
+          togglePasswordField();
+          break;
+        case 'export-cameras':
+          exportCameras();
+          break;
+        case 'import-cameras':
+          els.importFile.click();
+          break;
+        default:
+          break;
+      }
+    }
+
+    function togglePasswordField() {
+      const visible = els.camPass.type === 'text';
+      els.camPass.type = visible ? 'password' : 'text';
+      const use = els.passwordEye.querySelector('use');
+      if (use) use.setAttribute('href', visible ? '#i-eye' : '#i-eye-off');
+    }
+
+    // Small alias so both names remain clear in event code.
+    function importCamerasFiles(input) {
+      const file = input.files && input.files[0];
+      if (file) importCamerasFile(file);
+    }
+
+    /* ---------- Boot ---------- */
+
+    async function init() {
+      cacheElements();
+      bindEvents();
+      els.downloadBridgeLink.href = RELEASES_URL;
+      updateBridgeUI();
+      updateVolumeUI();
+
+      try {
+        db = await openDatabase();
+        state.dbReady = true;
+        const [storedCameras, storedSettings] = await Promise.all([dbGetAllCameras(), dbGetSettings()]);
+        state.settings = normalizeSettings(storedSettings);
+        state.cameras = uniqueCameras((storedCameras || [])
+          .map((camera, index) => normalizeCamera(camera, index))
+          .filter(Boolean))
+          .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+        state.page = 0;
+      } catch {
+        state.dbReady = false;
+        showToast('IndexedDB недоступен — изменения не сохранятся', 'error', 7000);
+      }
+
+      updateVolumeUI();
+      renderAll();
+      state.initialized = true;
+      checkBridge();
+      bridgePollTimer = setInterval(() => {
+        if (!document.hidden) checkBridge();
+      }, 15000);
+      posterPollTimer = setInterval(() => {
+        if (document.hidden) return;
+        for (const player of state.players.values()) player.refreshPosterIfIdle();
+      }, 45000);
+    }
+
+    document.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>

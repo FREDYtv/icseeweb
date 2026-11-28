@@ -1,0 +1,31 @@
+# build outputs, local tools, test fixtures
+.tools/
+.cache/
+dist/
+node_modules/
+screenshots/
+*.syso
+
+# binaries and release archives (published via GitHub Releases)
+*.exe
+*.zip
+
+# logs and local runtime state
+*.log
+*.log.old
+go2rtc.log*
+.env
+.env.*
+*.local
+
+# local runtime configuration at the repo root (the safe template lives in launcher/)
+/go2rtc.yaml
+/go2rtc.yaml.bak
+/go2rtc.yaml.old
+
+# editor / OS noise
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
