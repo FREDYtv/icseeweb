@@ -330,6 +330,14 @@
         rgba(15, 17, 23, .75);
       animation: bannerIn .3s ease both;
     }
+    .bridge-banner[data-kind="denied"] {
+      border-color: rgba(255, 95, 109, .2);
+      background:
+        linear-gradient(90deg, rgba(255, 95, 109, .08), rgba(255, 95, 109, .02) 75%),
+        rgba(15, 17, 23, .75);
+    }
+    .bridge-banner[data-kind="denied"] .banner-icon { background: rgba(255,95,109,.1); color: #ff929a; }
+    .bridge-banner[data-kind="denied"] .banner-copy strong { color: #f3bcc0; }
     .banner-icon {
       width: 34px; height: 34px;
       border-radius: 9px;
@@ -1186,16 +1194,16 @@
         </div>
       </div>
 
-      <div class="bridge-banner hidden" id="bridgeBanner">
+      <div class="bridge-banner hidden" id="bridgeBanner" data-kind="offline">
         <div class="banner-icon" aria-hidden="true"><svg class="icon"><use href="#i-wifi-off"/></svg></div>
         <div class="banner-copy">
-          <strong>Локальный мост не запущен</strong>
-          <span>Запустите iCSeeBridge.exe на этом ПК — страница подключится к нему автоматически.</span>
+          <strong id="bridgeBannerTitle">Локальный мост не запущен</strong>
+          <span id="bridgeBannerText">Запустите iCSeeBridge.exe на этом ПК — страница подключится к нему автоматически.</span>
         </div>
         <div class="banner-actions">
           <button class="btn btn-ghost btn-small" type="button" data-action="open-help">Как запустить</button>
-          <button class="btn btn-ghost btn-small" type="button" data-action="check-bridge">
-            <svg class="icon"><use href="#i-refresh"/></svg> Проверить
+          <button class="btn btn-ghost btn-small" type="button" id="bridgeBannerAction" data-action="check-bridge">
+            <svg class="icon"><use href="#i-refresh"/></svg> <span id="bridgeBannerActionText">Проверить</span>
           </button>
         </div>
       </div>
@@ -1428,6 +1436,10 @@
           <div class="help-status-left"><span class="status-dot" id="helpStatusDot"></span><span id="helpStatusText">Проверка моста…</span></div>
           <button class="btn btn-ghost btn-small" type="button" data-action="check-bridge">Проверить</button>
         </div>
+        <div class="form-note">
+          <svg class="icon"><use href="#i-lock"/></svg>
+          <span>Chrome 142+ спрашивает разрешение на доступ к локальной сети. Разрешите «Локальная сеть» / «Loopback» для этого сайта. Если доступ уже запрещён, откройте настройки сайта в адресной строке и включите его вручную, затем перезагрузите страницу.</span>
+        </div>
         <div class="help-download">
           <a class="btn btn-primary" id="downloadBridgeLink" href="https://github.com/FREDYtv/icseeweb/releases/latest" target="_blank" rel="noopener">
             <svg class="icon"><use href="#i-download"/></svg> Скачать для Windows
@@ -1547,6 +1559,7 @@
       cameras: [],
       settings: { ...DEFAULT_SETTINGS },
       bridge: { online: false, checked: false, checking: false, version: '', error: '' },
+      network: { supported: false, state: 'unknown', status: null, localPage: false },
       players: new Map(),
       page: 0,
       audioUnlocked: false,
@@ -1579,6 +1592,10 @@
       els.bridgeLabel = $('#bridgeLabel');
       els.bridgeVersion = $('#bridgeVersion');
       els.bridgeBanner = $('#bridgeBanner');
+      els.bridgeBannerTitle = $('#bridgeBannerTitle');
+      els.bridgeBannerText = $('#bridgeBannerText');
+      els.bridgeBannerAction = $('#bridgeBannerAction');
+      els.bridgeBannerActionText = $('#bridgeBannerActionText');
       els.volumeButton = $('#volumeButton');
       els.volumeIconUse = $('#volumeIconUse');
       els.volumeRange = $('#volumeRange');
@@ -1868,14 +1885,75 @@
       return bridgeBase().replace(/^http/i, 'ws') + pathname;
     }
 
+    function isLoopbackHostname(hostname) {
+      return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]' || hostname === '::1' || /^127\./.test(hostname);
+    }
+
+    function isLocalPage() {
+      if (location.protocol === 'file:') return true;
+      return isLoopbackHostname(location.hostname);
+    }
+
+    function targetAddressSpaceFor(hostname) {
+      if (isLoopbackHostname(hostname)) return 'loopback';
+      if (hostname === 'localhost' || hostname.endsWith('.local')) return 'local';
+      if (/^10\./.test(hostname) || /^192\.168\./.test(hostname)) return 'local';
+      const match = hostname.match(/^172\.(\d{1,3})\./);
+      if (match && Number(match[1]) >= 16 && Number(match[1]) <= 31) return 'local';
+      return '';
+    }
+
     async function fetchWithTimeout(url, options = {}, timeout = 5000) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeout);
+      const requestOptions = { cache: 'no-store', ...options };
       try {
-        return await fetch(url, { cache: 'no-store', ...options, signal: controller.signal });
+        const hostname = new URL(url, location.href).hostname;
+        const addressSpace = targetAddressSpaceFor(hostname);
+        if (addressSpace) requestOptions.targetAddressSpace = addressSpace;
+      } catch {}
+      try {
+        return await fetch(url, { ...requestOptions, signal: controller.signal });
       } finally {
         clearTimeout(timer);
       }
+    }
+
+    async function initNetworkPermission() {
+      if (isLocalPage()) {
+        state.network = { supported: false, state: 'granted', status: null, localPage: true };
+        return;
+      }
+      if (!navigator.permissions || typeof navigator.permissions.query !== 'function') {
+        state.network = { supported: false, state: 'unsupported', status: null, localPage: false };
+        return;
+      }
+      try {
+        const status = await navigator.permissions.query({ name: 'loopback-network' });
+        state.network = { supported: true, state: status.state, status, localPage: false };
+        status.addEventListener('change', () => {
+          state.network.state = status.state;
+          updateBridgeUI();
+          for (const player of state.players.values()) player.onBridgeState();
+          if (status.state === 'granted') {
+            checkBridge();
+          }
+        });
+      } catch {
+        state.network = { supported: false, state: 'unsupported', status: null, localPage: false };
+      }
+    }
+
+    function permissionBlocksBridge() {
+      return state.network.supported && (state.network.state === 'prompt' || state.network.state === 'denied');
+    }
+
+    async function refreshNetworkPermission() {
+      if (!state.network.supported || !navigator.permissions) return;
+      try {
+        const status = await navigator.permissions.query({ name: 'loopback-network' });
+        state.network.state = status.state;
+      } catch {}
     }
 
     async function probeBridge(base) {
@@ -1892,6 +1970,10 @@
 
     async function checkBridge(options = {}) {
       if (state.bridgeCheckPromise) return state.bridgeCheckPromise;
+      if (permissionBlocksBridge() && !options.userGesture) {
+        updateBridgeUI();
+        return;
+      }
       const wasOnline = state.bridge.online;
       state.bridge.checking = true;
       updateBridgeUI();
@@ -1908,6 +1990,7 @@
           state.bridge.version = '';
           state.bridge.error = error && error.name === 'AbortError' ? 'timeout' : 'unreachable';
         } finally {
+          await refreshNetworkPermission();
           state.bridge.checking = false;
           state.bridgeCheckPromise = null;
           updateBridgeUI();
@@ -1916,6 +1999,8 @@
           if (options.notify) {
             if (state.bridge.online) {
               showToast(`Мост подключён${state.bridge.version ? ' · go2rtc ' + state.bridge.version : ''}`, 'success');
+            } else if (state.network.supported && state.network.state === 'denied') {
+              showToast('Браузер заблокировал доступ к локальной сети. Откройте настройки сайта и разрешите его', 'error', 6500);
             } else {
               showToast('Мост не отвечает. Проверьте, что iCSeeBridge.exe запущен', 'error', 5000);
             }
@@ -1931,30 +2016,80 @@
 
     function updateBridgeUI() {
       const bridge = state.bridge;
-      let pillState = 'checking';
-      let label = 'Проверка моста';
-      if (!bridge.checking) {
-        pillState = bridge.online ? 'online' : 'offline';
-        label = bridge.online ? 'Мост подключён' : 'Мост не запущен';
+      const permissionPrompt = state.network.supported && state.network.state === 'prompt';
+      const permissionDenied = state.network.supported && state.network.state === 'denied';
+      let pillState = 'offline';
+      let label = 'Мост не запущен';
+
+      if (bridge.checking) {
+        pillState = 'checking';
+        label = 'Подключение';
+      } else if (permissionDenied) {
+        label = 'Доступ запрещён';
+      } else if (permissionPrompt) {
+        label = 'Нужен доступ';
+      } else if (bridge.online) {
+        pillState = 'online';
+        label = 'Мост подключён';
+      } else if (!bridge.checked) {
+        label = 'Проверка моста';
       }
+
       els.bridgePill.dataset.state = pillState;
       els.bridgeLabel.textContent = label;
       els.bridgeVersion.textContent = bridge.online && bridge.version ? 'v' + bridge.version : '';
-      const showBanner = bridge.checked && !bridge.online && !bridge.checking;
+
+      const showBanner = !bridge.online && !bridge.checking && (permissionBlocksBridge() || bridge.checked);
       els.bridgeBanner.classList.toggle('hidden', !showBanner);
+
+      if (showBanner) {
+        let action = 'check-bridge';
+        let actionLabel = 'Проверить';
+        let kind = 'offline';
+        if (permissionDenied) {
+          action = 'open-help';
+          actionLabel = 'Как разрешить';
+          kind = 'denied';
+          els.bridgeBannerTitle.textContent = 'Доступ к локальной сети заблокирован';
+          els.bridgeBannerText.textContent = 'Откройте настройки сайта в адресной строке и разрешите «Локальная сеть» / «Loopback», затем перезагрузите страницу.';
+        } else if (permissionPrompt) {
+          actionLabel = 'Разрешить доступ';
+          kind = 'permission';
+          els.bridgeBannerTitle.textContent = 'Нужен доступ к локальной сети';
+          els.bridgeBannerText.textContent = 'Chrome запросит разрешение при подключении к мосту на этом ПК. Это обязательное требование для защищённой страницы GitHub Pages.';
+        } else {
+          els.bridgeBannerTitle.textContent = 'Локальный мост не запущен';
+          els.bridgeBannerText.textContent = 'Запустите iCSeeBridge.exe на этом ПК — страница подключится к нему автоматически.';
+        }
+        els.bridgeBanner.dataset.kind = kind;
+        els.bridgeBannerAction.dataset.action = action;
+        els.bridgeBannerActionText.textContent = actionLabel;
+        const use = els.bridgeBannerAction.querySelector('use');
+        if (use) use.setAttribute('href', action === 'open-help' ? '#i-help' : '#i-refresh');
+      }
       updateHelpStatus();
     }
 
     function updateHelpStatus() {
       if (!els.helpStatusDot) return;
       const bridge = state.bridge;
-      els.helpStatusDot.style.background = bridge.checking ? 'var(--accent)' : bridge.online ? 'var(--green)' : 'var(--amber)';
+      const permissionPrompt = state.network.supported && state.network.state === 'prompt';
+      const permissionDenied = state.network.supported && state.network.state === 'denied';
+      let color = 'var(--amber)';
+      if (bridge.checking) color = 'var(--accent)';
+      else if (bridge.online) color = 'var(--green)';
+      else if (permissionDenied) color = 'var(--red)';
+      els.helpStatusDot.style.background = color;
       els.helpStatusDot.style.boxShadow = bridge.online ? '0 0 10px rgba(61,220,151,.5)' : 'none';
       els.helpStatusText.textContent = bridge.checking
         ? 'Проверка моста…'
         : bridge.online
           ? `Мост подключён${bridge.version ? ' · go2rtc ' + bridge.version : ''}`
-          : 'Мост не отвечает';
+          : permissionDenied
+            ? 'Доступ к локальной сети запрещён'
+            : permissionPrompt
+              ? 'Нужно разрешение на локальную сеть'
+              : 'Мост не отвечает';
     }
 
     async function registerStream(camera) {
@@ -2229,6 +2364,8 @@
         this.remoteCandidates = [];
         this.retryTimer = 0;
         this.posterTimer = 0;
+        this.posterObjectUrl = '';
+        this.posterRequestId = 0;
         this.reconnectTimer = 0;
         this.zoom = 1;
         this.panX = 0;
@@ -2296,6 +2433,12 @@
 
       startIfReady() {
         if (this.destroyed) return;
+        if (permissionBlocksBridge()) {
+          const denied = state.network.state === 'denied';
+          this.setStatus('offline', denied ? 'Доступ к сети запрещён' : 'Нужен доступ к сети');
+          this.placeholderText.textContent = denied ? 'Разрешите доступ к локальной сети' : 'Нужно разрешение браузера';
+          return;
+        }
         if (!state.bridge.checked) {
           this.setStatus('connecting', 'Проверка моста');
           return;
@@ -2310,6 +2453,17 @@
 
       onBridgeState() {
         if (this.destroyed) return;
+        if (permissionBlocksBridge()) {
+          if (!this.isLive) {
+            const denied = state.network.state === 'denied';
+            this.clearRetry();
+            this.teardownConnections();
+            this.started = false;
+            this.setStatus('offline', denied ? 'Доступ к сети запрещён' : 'Нужен доступ к сети');
+            this.placeholderText.textContent = denied ? 'Разрешите доступ к локальной сети' : 'Нужно разрешение браузера';
+          }
+          return;
+        }
         if (!state.bridge.online) {
           if (!this.isLive) {
             this.clearRetry();
@@ -2332,12 +2486,31 @@
 
       refreshPoster() {
         if (!state.bridge.online || !this.streamName || this.isLive || this.destroyed) return;
+        const requestId = ++this.posterRequestId;
         const url = apiUrl(`/api/frame.jpeg?src=${encodeURIComponent(this.streamName)}&width=640&_=${Date.now()}`);
-        this.poster.onload = () => {
-          if (!this.isLive) this.poster.classList.add('is-loaded');
-        };
-        this.poster.onerror = () => this.poster.classList.remove('is-loaded');
-        this.poster.src = url;
+        fetchWithTimeout(url, {}, 8000)
+          .then(response => {
+            if (!response.ok) return null;
+            return response.blob();
+          })
+          .then(blob => {
+            if (!blob || !blob.size || this.destroyed || this.isLive || requestId !== this.posterRequestId) return;
+            this.clearPoster();
+            this.posterObjectUrl = URL.createObjectURL(blob);
+            this.poster.src = this.posterObjectUrl;
+            this.poster.classList.add('is-loaded');
+          })
+          .catch(() => {});
+      }
+
+      clearPoster() {
+        this.posterRequestId += 1;
+        this.poster.classList.remove('is-loaded');
+        this.poster.removeAttribute('src');
+        if (this.posterObjectUrl) {
+          try { URL.revokeObjectURL(this.posterObjectUrl); } catch {}
+          this.posterObjectUrl = '';
+        }
       }
 
       async start() {
@@ -2699,8 +2872,7 @@
         this.zoomControls.classList.remove('hidden');
         this.hideError();
         this.setStatus('live', 'В эфире · ' + label);
-        this.poster.classList.remove('is-loaded');
-        this.poster.removeAttribute('src');
+        this.clearPoster();
         this.syncAudio();
         this.video.play().catch(() => {});
       }
@@ -2778,7 +2950,7 @@
         if (state.bridge.online) {
           this.start();
         } else {
-          checkBridge({ notify: true });
+          checkBridge({ notify: true, userGesture: true });
         }
       }
 
@@ -3048,8 +3220,7 @@
         clearTimeout(this.posterTimer);
         this.stopRecording(true);
         this.teardownConnections();
-        this.poster.onload = this.poster.onerror = null;
-        this.poster.removeAttribute('src');
+        this.clearPoster();
         this.video.pause();
         this.video.srcObject = null;
         this.isLive = false;
@@ -3301,7 +3472,7 @@
         state.players.clear();
         state.bridge = { online: false, checked: false, checking: false, version: '', error: '' };
         renderAll();
-        checkBridge({ notify: true });
+        checkBridge({ notify: true, userGesture: true });
       } else {
         showToast('Настройки сохранены');
       }
@@ -3506,7 +3677,7 @@
           openLayer(els.helpModal);
           break;
         case 'check-bridge':
-          checkBridge({ notify: true });
+          checkBridge({ notify: true, userGesture: true });
           break;
         case 'filter':
           state.settings.filter = target.dataset.filter === 'favorites' ? 'favorites' : 'all';
@@ -3607,6 +3778,8 @@
       updateBridgeUI();
       updateVolumeUI();
 
+      await initNetworkPermission();
+
       try {
         db = await openDatabase();
         state.dbReady = true;
@@ -3625,7 +3798,11 @@
       updateVolumeUI();
       renderAll();
       state.initialized = true;
-      checkBridge();
+      if (permissionBlocksBridge()) {
+        updateBridgeUI();
+      } else {
+        checkBridge();
+      }
       bridgePollTimer = setInterval(() => {
         if (!document.hidden) checkBridge();
       }, 15000);
