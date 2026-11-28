@@ -548,7 +548,9 @@
     }
     .stream-error svg { width: 21px; height: 21px; color: #ff8b94; }
     .stream-error p { margin: 0; max-width: 290px; color: #b9c1cf; font-size: 11.5px; line-height: 1.45; }
-    .stream-error .btn { height: 29px; padding: 0 10px; font-size: 11px; margin-top: 2px; }
+    .stream-error .error-hint { max-width: 300px; color: #7e8798; font-size: 10px; line-height: 1.45; }
+    .stream-error-actions { display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+    .stream-error .btn { height: 29px; padding: 0 10px; font-size: 11px; margin: 0; }
 
     .card-info {
       display: flex; align-items: center; gap: 10px;
@@ -1063,6 +1065,11 @@
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+    }
+    @supports (zoom: 1) {
+      @media (min-width: 1200px) {
+        html { zoom: 1.18; }
+      }
     }
   </style>
 </head>
@@ -2285,7 +2292,11 @@
           <div class="stream-error js-error-overlay hidden">
             ${icon('alert')}
             <p class="js-error-text">Не удалось открыть поток</p>
-            <button class="btn btn-ghost" type="button" data-action="retry-player">Повторить</button>
+            <p class="error-hint js-error-hint hidden"></p>
+            <div class="stream-error-actions">
+              <button class="btn btn-ghost" type="button" data-action="retry-player">Повторить</button>
+              <button class="btn btn-ghost js-error-settings hidden" type="button" data-action="tile-edit">Данные камеры</button>
+            </div>
           </div>
         </div>
         <div class="card-info">
@@ -2324,6 +2335,71 @@
       }).join(',');
     }
 
+    function describeStreamError(raw) {
+      const text = String(raw || '');
+      if (/["']?\bRet\b["']?\s*[:=]\s*203|\bRet\b\s*203|unauthori[sz]ed|authentication|invalid password|\b401\b/i.test(text)) {
+        return {
+          short: 'Ошибка входа',
+          message: 'Камера отклонила логин или пароль',
+          hint: 'DVRIP вернул код 203. Проверьте учётные данные в приложении iCSee / XMeye.',
+          retry: false,
+          edit: true
+        };
+      }
+      if (/wrong response|login failed|access denied|forbidden|\b403\b/i.test(text)) {
+        return {
+          short: 'Доступ отклонён',
+          message: 'Камера отклонила подключение',
+          hint: 'Проверьте логин, пароль и права пользователя камеры.',
+          retry: false,
+          edit: true
+        };
+      }
+      if (/source not supported|unsupported source|схема|протокол/i.test(text)) {
+        return {
+          short: 'Ошибка источника',
+          message: 'Источник потока не поддерживается',
+          hint: 'Проверьте протокол, URL и выбранный основной или дополнительный поток.',
+          retry: false,
+          edit: true
+        };
+      }
+      if (/timeout|timed out|deadline|не прислала|не ответила|нет ответа/i.test(text)) {
+        return {
+          short: 'Нет ответа',
+          message: 'Камера не прислала видео',
+          hint: 'Проверьте питание и сеть. Wi-Fi-камеры иногда открываются дольше.',
+          retry: true,
+          edit: true
+        };
+      }
+      if (/codec|decode|декод|буфер|buffer|переполнен|не поддерживает MSE|MSE.*not supported/i.test(text)) {
+        return {
+          short: 'Ошибка кодека',
+          message: 'Браузер не смог декодировать этот поток',
+          hint: 'Попробуйте основной или дополнительный поток H.264.',
+          retry: true,
+          edit: true
+        };
+      }
+      if (/refused|no route|unreachable|network|закрыто|прервано|disconnect|connection reset/i.test(text)) {
+        return {
+          short: 'Ошибка потока',
+          message: 'Соединение с потоком прервано',
+          hint: 'Проверьте доступность камеры и стабильность локальной сети.',
+          retry: true,
+          edit: true
+        };
+      }
+      return {
+        short: 'Ошибка потока',
+        message: 'Не удалось открыть поток камеры',
+        hint: 'Проверьте IP-адрес, порт, логин и пароль камеры.',
+        retry: true,
+        edit: true
+      };
+    }
+
     class CameraPlayer {
       constructor(card, camera) {
         this.root = card;
@@ -2338,6 +2414,8 @@
         this.zoomLabel = $('.js-zoom-value', card);
         this.errorOverlay = $('.js-error-overlay', card);
         this.errorText = $('.js-error-text', card);
+        this.errorHint = $('.js-error-hint', card);
+        this.errorSettings = $('.js-error-settings', card);
         this.placeholderText = $('.js-placeholder-text', card);
         this.muteButton = $('.js-mute-button', card);
         this.recordButton = $('.js-record-button', card);
@@ -2535,7 +2613,7 @@
           if (this.destroyed || gen !== this.gen) return;
           this.started = false;
           this.setStatus('error', 'Ошибка моста');
-          this.showError('Не удалось зарегистрировать поток. Проверьте адрес камеры и данные входа.');
+          this.showError('Не удалось подготовить поток', 'Проверьте адрес камеры и данные входа.', true);
           this.scheduleRetry(12000);
         }
       }
@@ -2730,7 +2808,7 @@
               if (message.type === 'mse') {
                 this.setupMSEBuffer(message.value, gen);
               } else if (message.type === 'error') {
-                this.failMSE('go2rtc не смог открыть поток');
+                this.failMSE(typeof message.value === 'string' ? message.value : '');
               }
             } else {
               this.appendMSE(new Uint8Array(event.data));
@@ -2891,15 +2969,20 @@
         }
       }
 
-      showError(message) {
+      showError(message, hint = '', showSettings = false) {
         this.root.classList.add('is-error');
         this.errorText.textContent = message;
+        this.errorHint.textContent = hint;
+        this.errorHint.classList.toggle('hidden', !hint);
+        this.errorSettings.classList.toggle('hidden', !showSettings);
         this.errorOverlay.classList.remove('hidden');
       }
 
       hideError() {
         this.root.classList.remove('is-error');
         this.errorOverlay.classList.add('hidden');
+        this.errorHint.classList.add('hidden');
+        this.errorSettings.classList.add('hidden');
       }
 
       handleConnectionLost() {
@@ -2908,18 +2991,23 @@
         this.teardownConnections();
         this.started = false;
         this.setStatus('error', 'Поток прерван');
-        this.showError('Соединение с камерой прервано. Попробуйте снова.');
+        this.showError('Соединение с камерой прервано', 'Проверьте питание и стабильность Wi-Fi камеры.', false);
         this.scheduleRetry(8000);
       }
 
-      failMSE(message) {
+      failMSE(rawMessage) {
         if (this.destroyed) return;
+        const info = describeStreamError(rawMessage);
         this.stopRecording(true);
         this.teardownConnections();
         this.started = false;
-        this.setStatus('error', 'Ошибка потока');
-        this.showError(message || 'Не удалось запустить резервный поток MSE.');
-        this.scheduleRetry(12000);
+        this.setStatus('error', info.short);
+        this.showError(info.message, info.hint, info.edit);
+        if (info.retry) {
+          this.scheduleRetry(12000);
+        } else {
+          this.clearRetry();
+        }
       }
 
       scheduleRetry(delay) {
