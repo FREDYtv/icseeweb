@@ -1402,14 +1402,15 @@
           <div class="field hidden" id="fieldXiaomiChannel">
             <label class="input-label" for="camXiaomiChannel">Объектив / канал</label>
             <select class="input" id="camXiaomiChannel">
-              <option value="1">Канал 1 (основной)</option>
-              <option value="2">Канал 2</option>
-              <option value="3">Канал 3</option>
+              <option value="0">Объектив 1 (по умолчанию)</option>
+              <option value="1">Объектив 2 · channel=1</option>
+              <option value="2">Объектив 3 · channel=2</option>
             </select>
           </div>
           <div class="field hidden" id="fieldXiaomiSubtype">
             <label class="input-label" for="camXiaomiSubtype">Качество основного</label>
             <select class="input" id="camXiaomiSubtype">
+              <option value="auto">По умолчанию</option>
               <option value="hd">hd</option>
               <option value="2">2</option>
               <option value="3">3</option>
@@ -1449,7 +1450,7 @@
 
         <label class="switch-row hidden" id="fieldXiaomiDual" for="camXiaomiDual">
           <span class="switch-text">
-            <span class="switch-title">Добавить оба объектива (Канал 1 и Канал 2)</span>
+            <span class="switch-title">Добавить оба объектива (Объектив 1 и Объектив 2)</span>
             <span class="switch-hint">Создаст две карточки по одной ссылке</span>
           </span>
           <span class="switch"><input type="checkbox" id="camXiaomiDual"><span class="switch-track"></span></span>
@@ -1602,7 +1603,8 @@
       muted: true
     };
     const PROTOCOLS = ['dvrip', 'rtsp', 'custom', 'xiaomi'];
-    const XIAOMI_SUBTYPES = ['hd', '2', '3'];
+    const XIAOMI_SUBTYPES = ['auto', 'hd', '2', '3'];
+    const XIAOMI_CHANNELS = [0, 1, 2];
     const XIAOMI_REGIONS = ['cn', 'ru', 'de', 'us', 'i2'];
     const MSE_CODECS = [
       'avc1.640029',
@@ -1624,6 +1626,15 @@
     const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
     const icon = (name, cls = 'icon') => `<svg class="${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
     const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+    function normalizeXiaomiChannel(value) {
+      const parsed = Number.parseInt(value, 10);
+      return Number.isFinite(parsed) ? clamp(parsed, 0, 2) : 0;
+    }
+    function streamChannel(camera) {
+      const parsed = Number(camera && camera.channel);
+      if (!Number.isFinite(parsed)) return 0;
+      return camera.protocol === 'xiaomi' ? clamp(Math.trunc(parsed), 0, 2) : clamp(Math.trunc(parsed), 0, 255);
+    }
 
     function escapeHTML(value) {
       return String(value ?? '').replace(/[&<>"']/g, ch => ({
@@ -1896,7 +1907,7 @@
       const port = Number.isFinite(parsedPort) ? clamp(parsedPort, 1, 65535) : defaultPort;
       const channelNumber = Number.parseInt(raw.channel, 10);
       const channel = protocol === 'xiaomi'
-        ? clamp(Number.isFinite(channelNumber) ? channelNumber : 1, 1, 3)
+        ? normalizeXiaomiChannel(channelNumber)
         : (Number.isFinite(channelNumber) ? clamp(channelNumber, 0, 255) : 0);
       const stream = raw.stream === 'sub' ? 'sub' : 'main';
       const xiaomiSubtype = XIAOMI_SUBTYPES.includes(String(raw.xiaomiSubtype)) ? String(raw.xiaomiSubtype) : 'hd';
@@ -2220,9 +2231,18 @@
               : 'Мост не отвечает';
     }
 
+    function streamBaseName(camera) {
+      return `icseeweb_${String(camera.id || '').replace(/[^A-Za-z0-9_-]/g, '')}`;
+    }
+
+    function streamNameFor(camera, channel, subtype) {
+      return `${streamBaseName(camera)}_ch${channel}_${subtype}`;
+    }
+
     async function registerStream(camera) {
       const subtype = camera.stream === 'sub' ? 1 : 0;
-      const name = `icseeweb_${camera.id.replace(/[^A-Za-z0-9_-]/g, '')}_${subtype}`;
+      const channel = streamChannel(camera);
+      const name = streamNameFor(camera, channel, subtype);
       const source = buildSourceUrl(camera, subtype);
       if (!source) throw new Error('empty source');
       const params = new URLSearchParams();
@@ -2252,14 +2272,13 @@
       try {
         const url = new URL(raw);
         if (url.protocol !== 'xiaomi:') return raw;
-        const existingChannel = url.searchParams.get('channel');
         url.searchParams.delete('channel');
         url.searchParams.delete('subtype');
-        if (subtype) url.searchParams.set('subtype', subtype);
-        const channelValue = channel === null || channel === undefined ? existingChannel : channel;
-        if (channelValue !== null && channelValue !== '') {
-          url.searchParams.set('channel', String(channelValue));
+        const channelNumber = Number(channel);
+        if (Number.isFinite(channelNumber) && channelNumber > 0) {
+          url.searchParams.set('channel', String(Math.trunc(channelNumber)));
         }
+        if (subtype && subtype !== 'auto') url.searchParams.set('subtype', subtype);
         return url.toString();
       } catch {
         return raw;
@@ -2280,7 +2299,7 @@
       if (camera.protocol === 'xiaomi') {
         const raw = String(camera.url || '').trim();
         if (!isXiaomiUrl(raw)) return '';
-        const channel = clamp(Number(camera.channel) || 1, 1, 3);
+        const channel = normalizeXiaomiChannel(camera.channel);
         return applyXiaomiParams(raw, channel, xiaomiQuality(camera, subtype));
       }
 
@@ -2324,12 +2343,19 @@
       return '';
     }
 
-    async function unregisterCameraStreams(camera) {
+    async function unregisterCameraStreams(camera, channel = streamChannel(camera)) {
       if (!state.bridge.online) return;
+      const jobs = [];
       for (const subtype of [0, 1]) {
-        const name = `icseeweb_${camera.id.replace(/[^A-Za-z0-9_-]/g, '')}_${subtype}`;
-        fetchWithTimeout(apiUrl('/api/streams?src=' + encodeURIComponent(name)), { method: 'DELETE' }, 2500).catch(() => {});
+        const names = [
+          streamNameFor(camera, channel, subtype),
+          `${streamBaseName(camera)}_${subtype}`
+        ];
+        for (const name of names) {
+          jobs.push(fetchWithTimeout(apiUrl('/api/streams?src=' + encodeURIComponent(name)), { method: 'DELETE' }, 2500).catch(() => {}));
+        }
       }
+      await Promise.allSettled(jobs);
     }
 
     /* ---------- Rendering ---------- */
@@ -2439,9 +2465,15 @@
       const initialKind = state.bridge.checking ? 'connecting' : state.bridge.online ? 'connecting' : 'offline';
       const placeholder = state.bridge.online ? 'Подключение к камере' : state.bridge.checking ? 'Проверка моста' : 'Локальный мост выключен';
       const favoritesClass = camera.favorite ? ' is-favorite' : '';
-      const lensChannels = camera.protocol === 'xiaomi' ? (camera.channel === 3 ? [1, 2, 3] : [1, 2]) : [];
+      const lensChannels = camera.protocol === 'xiaomi'
+        ? [
+            { channel: 0, label: '1' },
+            { channel: 1, label: '2' },
+            ...(Number(camera.channel) === 2 ? [{ channel: 2, label: '3' }] : [])
+          ]
+        : [];
       const lensSwitch = lensChannels.length
-        ? `<span class="lens-switch" role="group" aria-label="Объектив Xiaomi">${lensChannels.map(channel => `<button class="lens-btn${Number(camera.channel) === channel ? ' is-active' : ''}" type="button" data-action="tile-channel" data-channel="${channel}" title="Объектив ${channel}">${channel}</button>`).join('')}</span>`
+        ? `<span class="lens-switch" role="group" aria-label="Объектив Xiaomi">${lensChannels.map(lens => `<button class="lens-btn${Number(camera.channel) === lens.channel ? ' is-active' : ''}" type="button" data-action="tile-channel" data-channel="${lens.channel}" title="Объектив ${lens.label}">${lens.label}</button>`).join('')}</span>`
         : '';
       const qualityLabel = camera.stream === 'sub' ? 'SD' : 'HD';
       const qualityButton = camera.protocol === 'xiaomi'
@@ -3592,7 +3624,7 @@
         }
       }
       if (updatePort && isXiaomi) {
-        els.camXiaomiChannel.value = '1';
+        els.camXiaomiChannel.value = '0';
         els.camXiaomiSubtype.value = 'hd';
         els.camXiaomiDual.checked = false;
       }
@@ -3640,7 +3672,7 @@
         els.camPath.value = camera.path || '';
         els.camUrl.value = camera.url || '';
         els.camChannel.value = String(camera.channel ?? 0);
-        els.camXiaomiChannel.value = String(clamp(Number(camera.channel) || 1, 1, 3));
+        els.camXiaomiChannel.value = String(normalizeXiaomiChannel(camera.channel));
         els.camXiaomiSubtype.value = XIAOMI_SUBTYPES.includes(camera.xiaomiSubtype) ? camera.xiaomiSubtype : 'hd';
         els.camXiaomiDual.checked = false;
         setStream(camera.stream);
@@ -3651,7 +3683,7 @@
         els.camId.value = '';
         setProtocol('dvrip', true);
         els.camPort.value = '34567';
-        els.camXiaomiChannel.value = '1';
+        els.camXiaomiChannel.value = '0';
         els.camXiaomiSubtype.value = 'hd';
         els.camXiaomiDual.checked = false;
         setStream('main');
@@ -3702,7 +3734,7 @@
       }
       const existing = state.cameras.find(camera => camera.id === els.camId.value);
       const channel = protocol === 'xiaomi'
-        ? clamp(Number.parseInt(els.camXiaomiChannel.value, 10) || 1, 1, 3)
+        ? normalizeXiaomiChannel(els.camXiaomiChannel.value)
         : (Number.isFinite(Number.parseInt(els.camChannel.value, 10)) ? clamp(Number.parseInt(els.camChannel.value, 10), 0, 255) : 0);
       const xiaomiSubtype = XIAOMI_SUBTYPES.includes(els.camXiaomiSubtype.value) ? els.camXiaomiSubtype.value : 'hd';
       return {
@@ -3733,8 +3765,8 @@
       if (dual) {
         const baseName = camera.name.replace(/\s*—\s*Объектив\s*[123]\s*$/i, '').trim() || camera.name;
         camerasToSave = [
-          { ...camera, name: `${baseName} — Объектив 1`.slice(0, 80), channel: 1 },
-          { ...camera, id: newId(), name: `${baseName} — Объектив 2`.slice(0, 80), channel: 2, createdAt: (camera.createdAt || Date.now()) + 1 }
+          { ...camera, name: `${baseName} — Объектив 1`.slice(0, 80), channel: 0 },
+          { ...camera, id: newId(), name: `${baseName} — Объектив 2`.slice(0, 80), channel: 1, createdAt: (camera.createdAt || Date.now()) + 1 }
         ];
       }
       try {
@@ -3850,8 +3882,8 @@
       if (!options.dual) return [base];
       const baseName = name.replace(/\s*—\s*Объектив\s*[123]\s*$/i, '').trim() || 'Xiaomi';
       return [
-        { ...base, name: `${baseName} — Объектив 1`.slice(0, 80), channel: 1 },
-        { ...base, id: newId(), name: `${baseName} — Объектив 2`.slice(0, 80), channel: 2, createdAt: now + 1 }
+        { ...base, name: `${baseName} — Объектив 1`.slice(0, 80), channel: 0 },
+        { ...base, id: newId(), name: `${baseName} — Объектив 2`.slice(0, 80), channel: 1, createdAt: now + 1 }
       ];
     }
 
@@ -3859,7 +3891,7 @@
       const source = xiaomiCloudSources[index];
       if (!source) return;
       const dual = els.camXiaomiDual.checked;
-      const channel = clamp(Number.parseInt(els.camXiaomiChannel.value, 10) || 1, 1, 3);
+      const channel = normalizeXiaomiChannel(els.camXiaomiChannel.value);
       const cameras = buildXiaomiCards(source.url, source.name || 'Xiaomi', channel, {
         dual,
         stream: formStream,
@@ -3889,10 +3921,12 @@
     }
 
     async function switchXiaomiChannel(camera, channel) {
-      if (!camera || camera.protocol !== 'xiaomi' || camera.channel === channel) return;
+      if (!camera || camera.protocol !== 'xiaomi') return;
+      const next = normalizeXiaomiChannel(channel);
+      if (Number(camera.channel) === next) return;
       const player = state.players.get(camera.id);
-      const previous = camera.channel;
-      camera.channel = channel;
+      const previous = normalizeXiaomiChannel(camera.channel);
+      camera.channel = next;
       try {
         await dbPutCamera(camera);
       } catch {
@@ -3903,11 +3937,12 @@
       const card = els.cameraGrid.querySelector(`[data-camera-id="${cssEscape(camera.id)}"]`);
       if (card) {
         $$('.lens-btn', card).forEach(button => {
-          button.classList.toggle('is-active', Number(button.dataset.channel) === channel);
+          button.classList.toggle('is-active', Number(button.dataset.channel) === next);
         });
       }
       if (player) {
         if (player.rec) player.stopRecording(false);
+        await unregisterCameraStreams(camera, previous);
         player.retry();
       }
     }
@@ -3936,6 +3971,7 @@
       }
       if (player) {
         if (player.rec) player.stopRecording(false);
+        await unregisterCameraStreams(camera);
         player.retry();
       }
     }
@@ -3946,8 +3982,8 @@
       if (!isXiaomiUrl(raw)) return;
       try {
         const url = new URL(raw);
-        const channel = Number.parseInt(url.searchParams.get('channel'), 10);
-        if ([1, 2, 3].includes(channel)) els.camXiaomiChannel.value = String(channel);
+        const channel = url.searchParams.get('channel');
+        els.camXiaomiChannel.value = String(normalizeXiaomiChannel(channel));
         const subtype = url.searchParams.get('subtype');
         if (XIAOMI_SUBTYPES.includes(subtype)) els.camXiaomiSubtype.value = subtype;
       } catch {}
@@ -4305,7 +4341,7 @@
         case 'tile-channel': {
           const camera = card && state.cameras.find(item => item.id === card.dataset.cameraId);
           const channel = Number(target.dataset.channel);
-          if (camera && [1, 2, 3].includes(channel)) await switchXiaomiChannel(camera, channel);
+          if (camera && XIAOMI_CHANNELS.includes(channel)) await switchXiaomiChannel(camera, channel);
           break;
         }
         case 'tile-stream': {
