@@ -2024,13 +2024,13 @@
       if (bridge.checking) {
         pillState = 'checking';
         label = 'Подключение';
+      } else if (bridge.online) {
+        pillState = 'online';
+        label = 'Мост подключён';
       } else if (permissionDenied) {
         label = 'Доступ запрещён';
       } else if (permissionPrompt) {
         label = 'Нужен доступ';
-      } else if (bridge.online) {
-        pillState = 'online';
-        label = 'Мост подключён';
       } else if (!bridge.checked) {
         label = 'Проверка моста';
       }
@@ -2433,13 +2433,13 @@
 
       startIfReady() {
         if (this.destroyed) return;
-        if (permissionBlocksBridge()) {
+        if (permissionBlocksBridge() && !state.bridge.online) {
           const denied = state.network.state === 'denied';
           this.setStatus('offline', denied ? 'Доступ к сети запрещён' : 'Нужен доступ к сети');
           this.placeholderText.textContent = denied ? 'Разрешите доступ к локальной сети' : 'Нужно разрешение браузера';
           return;
         }
-        if (!state.bridge.checked) {
+        if (!state.bridge.checked && !state.bridge.online) {
           this.setStatus('connecting', 'Проверка моста');
           return;
         }
@@ -2453,7 +2453,7 @@
 
       onBridgeState() {
         if (this.destroyed) return;
-        if (permissionBlocksBridge()) {
+        if (permissionBlocksBridge() && !state.bridge.online) {
           if (!this.isLive) {
             const denied = state.network.state === 'denied';
             this.clearRetry();
