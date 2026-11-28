@@ -2620,7 +2620,10 @@
           const registration = await registerStream(this.camera);
           if (this.destroyed || gen !== this.gen) return;
           this.streamName = registration.name;
-          this.refreshPoster();
+          clearTimeout(this.posterTimer);
+          this.posterTimer = setTimeout(() => {
+            if (!this.isLive) this.refreshPoster();
+          }, 1500);
           this.connectWebRTC(gen);
         } catch {
           if (this.destroyed || gen !== this.gen) return;
@@ -2953,6 +2956,7 @@
         if (this.isLive && this.modeChip.textContent === label) return;
         this.isLive = true;
         this.started = true;
+        clearTimeout(this.posterTimer);
         clearTimeout(this.mseFirstFrameTimer);
         clearTimeout(this.retryTimer);
         this.root.classList.add('is-live');
