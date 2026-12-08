@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net"
 	"net/http"
-	"net/http/httputil"
 	"net/url"
 	"os"
 	"os/exec"
@@ -26,7 +25,7 @@ var defaultConfig []byte
 
 const (
 	appName     = "iCSee Bridge"
-	appVersion  = "1.0.0"
+	appVersion  = "1.0.1"
 	publicAddr  = "127.0.0.1:1984"
 	internalAPI = "http://127.0.0.1:1985"
 	playerURL   = "https://fredytv.github.io/icseeweb/"
@@ -464,29 +463,7 @@ func startProxy() error {
 	stateMu.Unlock()
 
 	target, _ := url.Parse(internalAPI)
-	rp := httputil.NewSingleHostReverseProxy(target)
-	original := rp.Director
-	rp.Director = func(r *http.Request) {
-		original(r)
-		r.Host = target.Host
-	}
-	rp.ErrorHandler = func(w http.ResponseWriter, r *http.Request, err error) {
-		writeCORS(w)
-		http.Error(w, "Локальный мост ещё запускается", http.StatusBadGateway)
-	}
-	rp.ModifyResponse = func(res *http.Response) error {
-		writeCORSHeaders(res.Header)
-		return nil
-	}
-
-	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodOptions {
-			writeCORS(w)
-			w.WriteHeader(http.StatusNoContent)
-			return
-		}
-		rp.ServeHTTP(w, r)
-	})
+	handler := newGuard(target)
 
 	ln, err := net.Listen("tcp", publicAddr)
 	if err != nil {
@@ -512,20 +489,6 @@ func startProxy() error {
 		}
 	}()
 	return nil
-}
-
-func writeCORS(w http.ResponseWriter) {
-	writeCORSHeaders(w.Header())
-}
-
-func writeCORSHeaders(h http.Header) {
-	h.Set("Access-Control-Allow-Origin", "*")
-	h.Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
-	h.Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Range")
-	h.Set("Access-Control-Expose-Headers", "Content-Length, Content-Range, Content-Type")
-	h.Set("Access-Control-Allow-Private-Network", "true")
-	h.Set("Access-Control-Max-Age", "86400")
-	h.Set("Cross-Origin-Resource-Policy", "cross-origin")
 }
 
 func startBridge() {
@@ -561,7 +524,7 @@ func startBridge() {
 	}
 
 	logFile := openLog()
-	cmd := exec.Command(go2rtc, "-c", filepath.Join(appDir, "go2rtc.yaml"))
+	cmd := exec.Command(go2rtc, "-c", filepath.Join(appDir, "go2rtc.yaml"), "-c", securityOverride())
 	cmd.Dir = appDir
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: createNoWindow}
 	if logFile != nil {
@@ -631,6 +594,7 @@ func stopBridge() {
 
 	client := &http.Client{Timeout: 1200 * time.Millisecond}
 	if req, err := http.NewRequest(http.MethodPost, internalAPI+"/api/exit?code=0", nil); err == nil {
+		req.SetBasicAuth(apiUser, apiPass)
 		if resp, err := client.Do(req); err == nil {
 			resp.Body.Close()
 		}
